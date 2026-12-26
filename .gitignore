@@ -1,0 +1,38 @@
+# ===== 真实业务数据（绝对不能提交）=====
+*.db
+*.db.bak*
+*.sqlite
+*.sqlite3
+data.db*
+
+# ===== 运行日志 =====
+*.log
+server.log
+
+# ===== 上传的商品/卡券图片（可能含真实内容）=====
+static/uploads/*
+!static/uploads/.gitkeep
+
+# ===== Python 缓存 =====
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# ===== 本地配置与密钥 =====
+.env
+.env.local
+*.key
+*.pem
+config.local.json
+run/
+chrome-profile/
+
+# ===== 编辑器 / 系统 =====
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

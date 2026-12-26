@@ -1,0 +1,3338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>闲鱼自动发货系统</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+:root{
+  --bg:#f4f6fb; --sidebar:#ffffff; --card:#ffffff; --card2:#f0f3fa;
+  --line:#e3e8f0; --text:#1f2937; --muted:#7b8794; --accent:#4f7cff;
+  --green:#16a879; --red:#e5484d; --amber:#d9860b; --purple:#7c4dff;
+  --shadow:0 1px 3px rgba(16,24,40,.06),0 8px 24px rgba(16,24,40,.05);
+}
+body{ font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--bg); color:var(--text); font-size:14px; line-height:1.5; }
+.app{ display:flex; height:100vh; height:100dvh; overflow:hidden; }
+
+/* 侧边栏（抽屉式） */
+.sidebar{ width:230px; flex-shrink:0; background:var(--sidebar); border-right:1px solid var(--line);
+  display:flex; flex-direction:column; transition:margin-left .25s ease, box-shadow .25s ease; z-index:60; }
+.sidebar.collapsed{ margin-left:-230px; }
+.brand-wrap{ padding-bottom:14px; border-bottom:1px solid var(--line); }
+.brand{ display:flex; align-items:center; gap:10px; padding:18px 18px 10px; }
+.brand-icon{ width:38px; height:38px; border-radius:10px; background:linear-gradient(135deg,#4f8cff,#a06bff);
+  display:flex; align-items:center; justify-content:center; font-size:22px; flex-shrink:0; }
+.brand-name{ font-weight:700; font-size:15px; }
+.brand-sub{ font-size:11px; color:var(--muted); }
+/* 侧边栏顶部「扫码登录」入口：醒目、常驻 */
+.login-card{ display:flex; align-items:center; gap:9px; width:calc(100% - 24px); margin:0 12px;
+  padding:9px 11px; border:0; border-radius:10px; cursor:pointer; text-align:left; font-family:inherit;
+  background:linear-gradient(135deg,#ff6a3d,#f5335b); color:#fff; position:relative; overflow:hidden;
+  box-shadow:0 6px 16px rgba(245,51,91,.28); transition:transform .15s ease, box-shadow .15s ease; }
+.login-card:hover{ transform:translateY(-1px); box-shadow:0 9px 22px rgba(245,51,91,.36); }
+.login-card:active{ transform:translateY(0); }
+.login-card .login-ico{ display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.login-card .login-txt{ min-width:0; }
+.login-card b{ display:block; font-size:13px; line-height:1.3; font-weight:700; }
+.login-card small{ display:block; font-size:10.5px; opacity:.92; margin-top:1px; white-space:nowrap;
+  overflow:hidden; text-overflow:ellipsis; }
+.login-card .login-arrow{ margin-left:auto; font-size:17px; opacity:.85; flex-shrink:0; }
+.login-card.ok{ background:linear-gradient(135deg,#15b886,#0b9e74); box-shadow:0 6px 16px rgba(11,158,116,.24); }
+.login-card.off{ background:linear-gradient(135deg,#f6a11c,#e8590c); box-shadow:0 6px 16px rgba(232,89,12,.24); }
+.login-card:not(.ok):not(.off) .login-ico{ animation:loginPulse 2s ease-in-out infinite; }
+@keyframes loginPulse{ 0%,100%{ transform:scale(1); } 50%{ transform:scale(1.14); } }
+#nav{ flex:1; overflow-y:auto; padding:12px 10px; }
+.nav-group{ font-size:11px; color:var(--muted); padding:14px 10px 6px; letter-spacing:1px; }
+.nav-item{ display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:8px; cursor:pointer;
+  color:var(--muted); margin-bottom:2px; transition:.15s; user-select:none; }
+.nav-item:hover{ background:var(--card); color:var(--text); }
+.nav-item.active{ background:linear-gradient(90deg,rgba(79,140,255,.18),rgba(79,140,255,.05));
+  color:var(--accent); font-weight:600; border-left:3px solid var(--accent); }
+.ico{ font-size:16px; width:20px; text-align:center; }
+.nav-badge{ margin-left:auto; background:var(--red); color:#fff; font-size:10px; line-height:1;
+  padding:4px 6px; border-radius:9px; font-weight:600; }
+.sidebar-foot{ padding:14px 18px; border-top:1px solid var(--line); font-size:12px; color:var(--muted);
+  display:flex; align-items:center; gap:8px; }
+.status-dot{ width:8px; height:8px; border-radius:50%; background:var(--muted); }
+.status-dot.on{ background:var(--green); box-shadow:0 0 8px var(--green); }
+.status-dot.off{ background:var(--red); }
+
+/* 主区域 */
+.main{ flex:1; display:flex; flex-direction:column; min-width:0; }
+.topbar{ height:62px; flex-shrink:0; border-bottom:1px solid var(--line); display:flex; align-items:center;
+  justify-content:space-between; padding:0 20px; background:var(--sidebar); }
+.topbar-left{ display:flex; align-items:center; gap:12px; min-width:0; }
+.menu-btn{ display:flex; width:38px; height:38px; flex-shrink:0; border:1px solid var(--line); background:var(--card2);
+  border-radius:9px; cursor:pointer; font-size:18px; color:var(--text); align-items:center; justify-content:center; }
+.page-title{ font-size:18px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.topbar-right{ display:flex; align-items:center; gap:12px; flex-shrink:0; }
+.clock{ color:var(--muted); font-size:13px; }
+.badge{ font-size:11px; color:var(--accent); border:1px solid var(--accent); padding:3px 10px; border-radius:20px; }
+.content{ flex:1; overflow-y:auto; padding:24px 26px 60px; }
+.sidebar-mask{ display:none; position:fixed; inset:0; background:rgba(15,23,42,.42); z-index:55; }
+
+/* 卡片 */
+.cards-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:16px; margin-bottom:22px; }
+.stat-card{ background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; }
+.stat-card .label{ color:var(--muted); font-size:12px; display:flex; align-items:center; gap:6px; }
+.stat-card .value{ font-size:28px; font-weight:700; margin-top:8px; }
+.stat-card .sub{ font-size:11px; color:var(--muted); margin-top:4px; }
+.c-green{ color:var(--green); } .c-red{ color:var(--red); } .c-amber{ color:var(--amber); }
+.c-accent{ color:var(--accent); } .c-purple{ color:var(--purple); }
+
+.panel{ background:var(--card); border:1px solid var(--line); border-radius:12px; margin-bottom:20px; overflow:hidden; }
+/* 卡券：对齐 GH 的横向宽卡片（名称 + 描述 + 徽标 + 启用开关，不显示内容预览） */
+.card-tiles{ display:flex; flex-direction:column; gap:10px; padding:12px; }
+.card-tile{ width:100%; border:1px solid var(--line); border-radius:12px; padding:13px 14px;
+  background:var(--card); cursor:pointer; transition:border-color .15s ease; }
+.card-tile:hover{ border-color:var(--accent); }
+.ct-top{ display:flex; align-items:center; gap:10px; }
+.ct-name{ font-size:15px; font-weight:600; flex:1; min-width:0; word-break:break-all; line-height:1.4; }
+.ct-name small{ font-size:11px; color:var(--muted); font-weight:400; margin-left:6px; }
+.ct-desc{ font-size:12px; color:var(--muted); margin-top:6px; word-break:break-all; }
+.ct-meta{ display:flex; gap:6px; flex-wrap:wrap; margin-top:9px; }
+.ct-ops{ display:flex; gap:8px; margin-top:11px; padding-top:10px; border-top:1px solid var(--line); }
+.ct-ops .btn{ flex:1; }
+.panel-head{ padding:14px 18px; border-bottom:1px solid var(--line); display:flex; align-items:center;
+  justify-content:space-between; font-weight:600; }
+.panel-head .sub{ font-size:12px; color:var(--muted); font-weight:400; }
+.panel-body{ padding:18px; }
+.two-col{ display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+@media(max-width:900px){ .two-col{ grid-template-columns:1fr; } }
+
+/* 表格 */
+table{ width:100%; border-collapse:collapse; }
+th{ text-align:left; color:var(--muted); font-size:12px; font-weight:500; padding:10px 12px;
+  border-bottom:1px solid var(--line); white-space:nowrap; }
+td{ padding:11px 12px; border-bottom:1px solid var(--line); font-size:13px; }
+tr:last-child td{ border-bottom:none; }
+tr:hover td{ background:rgba(255,255,255,.02); }
+.tag{ display:inline-block; padding:2px 9px; border-radius:20px; font-size:11px; white-space:nowrap; }
+.tag-green{ background:rgba(46,204,143,.15); color:var(--green); }
+.tag-amber{ background:rgba(255,181,71,.15); color:var(--amber); }
+.tag-red{ background:rgba(255,92,108,.15); color:var(--red); }
+.tag-blue{ background:rgba(79,140,255,.15); color:var(--accent); }
+.tag-purple{ background:rgba(160,107,255,.15); color:var(--purple); }
+.tag-gray{ background:rgba(139,151,176,.15); color:var(--muted); }
+.empty{ text-align:center; color:var(--muted); padding:40px 20px; font-size:13px; }
+/* ===== 使用教程（面向用户） ===== */
+.guide-hero{ background:linear-gradient(135deg,#4f7cff 0%,#7c4dff 100%); color:#fff; border-radius:16px;
+  padding:30px 32px; margin-bottom:22px; position:relative; overflow:hidden; }
+.guide-hero h1{ font-size:24px; font-weight:800; margin-bottom:8px; }
+.guide-hero p{ font-size:13px; opacity:.92; max-width:640px; line-height:1.7; }
+.guide-hero .hero-badge{ display:inline-block; background:rgba(255,255,255,.2); border:1px solid rgba(255,255,255,.35);
+  padding:4px 12px; border-radius:20px; font-size:11px; margin-bottom:14px; }
+.guide-toc{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:22px; }
+.guide-toc a{ display:inline-flex; align-items:center; gap:6px; padding:8px 14px; background:var(--card);
+  border:1px solid var(--line); border-radius:9px; font-size:12.5px; color:var(--text); text-decoration:none; }
+.guide-toc a:hover{ border-color:var(--accent); color:var(--accent); }
+.guide-sec{ margin-bottom:26px; scroll-margin-top:16px; }
+.guide-sec>h2{ font-size:17px; font-weight:700; margin-bottom:4px; display:flex; align-items:center; gap:9px; }
+.guide-sec>.guide-sub{ font-size:12px; color:var(--muted); margin-bottom:16px; }
+.guide-steps{ position:relative; }
+.guide-step{ display:flex; gap:16px; background:var(--card); border:1px solid var(--line); border-radius:12px;
+  padding:18px 20px; margin-bottom:12px; }
+.guide-step .num{ flex:0 0 34px; width:34px; height:34px; border-radius:10px; background:linear-gradient(135deg,#4f7cff,#7c4dff);
+  color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center; font-size:15px; }
+.guide-step .body h3{ font-size:14px; font-weight:700; margin-bottom:5px; }
+.guide-step .body p{ font-size:12.5px; color:var(--muted); line-height:1.75; }
+.guide-step .body .hint{ display:inline-block; margin-top:8px; font-size:11.5px; color:var(--accent);
+  background:rgba(79,124,255,.1); padding:4px 10px; border-radius:6px; }
+.guide-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px; }
+.guide-feature{ background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; }
+.guide-feature .ic{ width:40px; height:40px; border-radius:10px; display:flex; align-items:center; justify-content:center;
+  font-size:20px; margin-bottom:12px; }
+.guide-feature h4{ font-size:14px; font-weight:700; margin-bottom:6px; }
+.guide-feature p{ font-size:12px; color:var(--muted); line-height:1.7; }
+.guide-feature .golink{ display:inline-block; margin-top:10px; font-size:11.5px; color:var(--accent); cursor:pointer; }
+.guide-feature .golink:hover{ text-decoration:underline; }
+.guide-two{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.guide-compare{ border-radius:12px; padding:20px; border:1px solid var(--line); background:var(--card); }
+.guide-compare.a{ border-top:3px solid var(--accent); }
+.guide-compare.b{ border-top:3px solid var(--purple); }
+.guide-compare h4{ font-size:15px; margin-bottom:10px; display:flex; align-items:center; gap:8px; }
+.guide-compare ul{ list-style:none; font-size:12.5px; color:var(--muted); line-height:2; }
+.guide-compare li::before{ content:'✓'; color:var(--green); font-weight:700; margin-right:8px; }
+.guide-note{ background:rgba(255,181,71,.1); border:1px solid var(--amber); border-radius:10px;
+  padding:14px 18px; font-size:12.5px; line-height:1.8; color:var(--text); }
+.guide-note b{ color:var(--amber); }
+@media(max-width:900px){ .guide-two{ grid-template-columns:1fr; } .guide-hero{ padding:24px 20px; } .guide-hero h1{ font-size:20px; } }
+.code-cell{ font-family:monospace; font-size:12px; color:var(--amber); max-width:220px;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* 分组折叠（GitHub 风格） */
+.g-group{ border:1px solid var(--line); border-radius:10px; margin-bottom:8px; background:var(--card); overflow:hidden; }
+.g-head{ display:flex; align-items:center; gap:10px; padding:11px 14px; cursor:pointer; user-select:none; }
+.g-head:hover{ background:var(--card2); }
+.g-caret{ width:14px; flex-shrink:0; color:var(--muted); font-size:10px; line-height:1;
+  transition:transform .18s ease; }
+.g-group.open .g-caret{ transform:rotate(90deg); }
+.g-name{ font-weight:600; white-space:nowrap; }
+.g-meta{ font-size:12px; color:var(--muted); white-space:nowrap; }
+.g-tpl{ font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  flex:1; min-width:40px; }
+.g-ops{ display:flex; gap:6px; flex-shrink:0; }
+.g-body{ display:none; border-top:1px solid var(--line); overflow-x:auto; }
+.g-group.open .g-body{ display:block; }
+@media (max-width:760px){
+  .g-head{ flex-wrap:wrap; row-gap:4px; padding:10px 12px; }
+  .g-name{ flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  .g-meta{ order:4; flex:1 1 100%; }
+  .g-tpl{ order:5; flex:1 1 100%; }
+  .g-ops{ order:3; }
+  .g-ops .btn{ padding:3px 8px; font-size:11px; }
+}
+
+/* 手机端：行内表格变卡片，避免横向拖动 */
+@media (max-width:760px){
+  .rtable, .rtable tbody, .rtable tr, .rtable td{ display:block; width:100%; }
+  .rtable{ min-width:0 !important; }
+  .rtable thead{ display:none; }
+  .rtable tr{ border:1px solid var(--line); border-radius:10px; margin:8px; width:auto; padding:4px 0; background:var(--card); }
+  .rtable td{ border:none; padding:6px 12px; display:flex; align-items:center; justify-content:space-between;
+    gap:12px; font-size:12px; text-align:right; min-width:0; }
+  .rtable td::before{ content:attr(data-label); color:var(--muted); font-size:12px; white-space:nowrap; flex-shrink:0; }
+  .rtable td:first-child{ display:block; text-align:left; padding-bottom:2px; }
+  .rtable td:first-child::before{ content:none; }
+  .rtable td:last-child{ justify-content:flex-end; gap:8px; padding-top:8px; }
+  .rtable td:last-child::before{ content:none; }
+  .rtable td select.p-strategy{ flex:1 1 auto; min-width:0; max-width:none; }
+  .rtable td.code-cell{ display:block; text-align:left; max-width:none; white-space:normal; }
+  .rtable td.code-cell::before{ display:block; margin-bottom:3px; }
+  .g-body{ overflow:visible; }
+}
+
+/* 行内开关 */
+.sw{ position:relative; display:inline-block; width:36px; height:20px; border-radius:10px;
+  background:#c8cfdc; cursor:pointer; transition:background .15s ease; vertical-align:middle; flex-shrink:0; }
+.sw.on{ background:var(--accent); }
+.sw::after{ content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%;
+  background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.22); transition:left .15s ease; }
+.sw.on::after{ left:18px; }
+.sw.busy{ opacity:.55; pointer-events:none; }
+/* 由卡券/账号级设置强制开启：显示为生效，但不允许在商品上单点关闭 */
+.sw.sw-locked{ outline:1px dashed var(--amber); outline-offset:2px; cursor:not-allowed; }
+/* 当前因「只发卡券」而不生效的开关：淡化并保留原值 */
+.sw.sw-muted{ opacity:.4; }
+.sw-sm{ width:28px; height:16px; border-radius:8px; }
+.sw-sm::after{ width:12px; height:12px; }
+.sw-sm.on::after{ left:14px; }
+
+/* 商品行内策略 */
+.p-strategy{ display:flex; align-items:center; gap:6px; }
+.p-strategy select{ background:var(--card2); border:1px solid var(--line); color:var(--text);
+  border-radius:6px; padding:4px 6px; font-size:12px; max-width:180px; }
+.p-delay{ display:flex; align-items:center; gap:4px; font-size:11px; color:var(--muted); white-space:nowrap; }
+.p-delay input{ width:44px; background:var(--card2); border:1px solid var(--line); color:var(--text);
+  border-radius:6px; padding:3px 4px; font-size:12px; text-align:center; }
+/* 发货方式分段按钮：仅发卡券·保持待发货 / 自动点发货 */
+.ship-mode{ display:inline-flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; white-space:nowrap; }
+.ship-mode button{ border:0; background:var(--card2); color:var(--muted); padding:4px 8px; font-size:11px;
+  cursor:pointer; line-height:1.2; }
+.ship-mode button+button{ border-left:1px solid var(--line); }
+.ship-mode button:hover{ color:var(--text); }
+.ship-mode button.on{ background:var(--accent); color:#fff; }
+.ship-mode button.on.keep{ background:var(--amber); color:#fff; }
+
+/* 商品列表：紧凑模式，一屏多看几行（不改信息量，只压缩留白与行高） */
+#productTable{ overflow-x:auto; }
+.ptable th:first-child, .ptable td:first-child{ min-width:200px; }
+.ptable th{ padding:7px 10px; font-size:11.5px; }
+.ptable td{ padding:7px 10px; font-size:12.5px; vertical-align:middle; }
+.ptable .p-title{ display:flex; align-items:center; gap:3px 7px; flex-wrap:wrap; }
+.ptable .p-namebox{ display:inline-flex; align-items:center; gap:7px; min-width:0; }
+.ptable .p-img{ width:26px; height:26px; border-radius:5px; object-fit:cover; flex-shrink:0; }
+.ptable .p-name{ font-size:13px; font-weight:600; }
+.ptable .p-meta{ font-size:10.5px; color:var(--muted); display:inline-flex; flex-wrap:wrap; gap:0 5px; }
+.ptable .p-dv{ display:flex; align-items:center; gap:6px; }
+.ptable .p-dv select{ flex:1 1 auto; min-width:0; max-width:150px; padding:3px 5px; font-size:11.5px; border-radius:5px; }
+.ptable .oc-txt{ font-size:10px; color:var(--muted); white-space:nowrap; overflow:hidden;
+  text-overflow:ellipsis; max-width:108px; }
+.ptable .p-delay input{ width:34px; padding:2px 3px; font-size:11.5px; }
+.ptable .btn-sm{ padding:3px 8px; font-size:11.5px; }
+.ptable .tag{ padding:1px 6px; font-size:10px; }
+@media (min-width:761px) and (max-width:1150px){
+  .ptable th, .ptable td{ padding:7px 6px; }
+  .ptable th:first-child, .ptable td:first-child{ min-width:140px; }
+  .ptable .p-dv{ gap:4px; }
+  .ptable .p-dv select{ max-width:110px; }
+  .ptable .p-delay input{ width:30px; }
+  .ptable .btn-sm{ padding:3px 6px; }
+  .ptable .p-id{ display:none; }
+  .ptable th{ font-size:11px; }
+}
+@media (max-width:760px){
+  .ptable tr{ margin:6px; padding:2px 0; display:flex; flex-wrap:wrap; }
+  .ptable td{ padding:5px 10px; font-size:12px; width:100%; }
+  .ptable td:first-child{ min-width:0; }
+  .ptable .p-dv{ flex:1 1 auto; justify-content:flex-end; }
+  .ptable .p-dv select{ flex:1 1 0%; width:0; max-width:none; }
+  .ptable .oc-txt{ flex:0 0 auto; max-width:none; }
+  /* 手机端把三个开关并成一行，进一步压低卡片高度 */
+  .ptable td.tri{ display:flex; width:33.33%; flex-direction:column; align-items:center;
+    justify-content:center; gap:2px; padding:5px 0; }
+  .ptable td.tri::before{ font-size:10px; line-height:1; }
+}
+
+/* 按钮 */
+.btn{ border:1px solid var(--line); background:var(--card2); color:var(--text); padding:7px 14px;
+  border-radius:7px; cursor:pointer; font-size:13px; transition:.15s; }
+.btn:hover{ border-color:var(--accent); color:var(--accent); }
+.btn-primary{ background:var(--accent); border-color:var(--accent); color:#fff; }
+.btn-primary:hover{ background:#3d7bf0; color:#fff; }
+.btn-danger{ color:var(--red); }
+.btn-danger:hover{ border-color:var(--red); color:var(--red); }
+.btn-sm{ padding:4px 10px; font-size:12px; }
+.btn-row{ display:flex; gap:8px; flex-wrap:wrap; }
+.toolbar{ display:flex; gap:10px; align-items:center; margin-bottom:16px; flex-wrap:wrap; }
+.toolbar .spacer{ flex:1; }
+.search{ background:var(--card2); border:1px solid var(--line); color:var(--text); padding:8px 12px;
+  border-radius:7px; width:220px; font-size:13px; }
+
+/* 账号列表：批量操作栏（GitHub 风格） */
+.batch-bar{ display:flex; flex-wrap:wrap; gap:8px; padding:12px 14px; border-bottom:1px solid var(--line);
+  background:var(--card2); }
+.bbtn{ display:inline-flex; align-items:center; gap:6px; padding:7px 12px; border:1px solid var(--line);
+  border-radius:8px; background:var(--card); color:var(--text); font-size:12.5px; cursor:pointer;
+  font-family:inherit; transition:.15s; white-space:nowrap; }
+.bbtn:hover{ border-color:var(--accent); color:var(--accent); transform:translateY(-1px); }
+.bbtn:active{ transform:translateY(0); }
+.bbtn svg{ width:14px; height:14px; flex-shrink:0; fill:none; stroke:currentColor; stroke-width:1.8;
+  stroke-linecap:round; stroke-linejoin:round; }
+.bbtn.bb-green svg{ fill:currentColor; stroke:none; }
+.bb-green{ color:var(--green); border-color:rgba(22,168,121,.35); }
+.bb-red{ color:var(--red); border-color:rgba(229,72,77,.3); }
+.bb-blue{ color:var(--accent); border-color:rgba(79,124,255,.32); }
+.bb-amber{ color:var(--amber); border-color:rgba(217,134,11,.32); }
+.bb-gray{ color:var(--muted); }
+.acc-filter{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px 14px;
+  border-bottom:1px solid var(--line); }
+.acc-filter .search{ width:200px; }
+.acc-filter .spacer{ flex:1; }
+.acc-pager{ display:flex; align-items:center; gap:8px; padding:10px 14px; border-top:1px solid var(--line);
+  font-size:12px; color:var(--muted); flex-wrap:wrap; }
+.acc-pager .spacer{ flex:1; }
+.acc-pager select{ width:auto; padding:4px 8px; font-size:12px; }
+.acc-pager button{ min-width:28px; padding:3px 8px; }
+.acc-count{ display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); }
+.acc-count b{ color:var(--text); }
+.acc-ck{ width:15px; height:15px; accent-color:var(--accent); vertical-align:middle; cursor:pointer; }
+.acc-name{ display:flex; align-items:center; gap:8px; }
+@media (max-width:760px){
+  .batch-bar{ display:grid; grid-template-columns:repeat(2,1fr); gap:7px; padding:10px; }
+  .bbtn{ justify-content:center; padding:8px 6px; font-size:12px; }
+  .acc-filter{ padding:9px 10px; }
+  .acc-filter .search{ width:100%; }
+  .acc-filter .spacer{ display:none; }
+  .acc-filter .btn{ flex:1 1 140px; }
+}
+
+/* 表单 */
+.form-row{ margin-bottom:14px; }
+.form-row label{ display:block; font-size:12px; color:var(--muted); margin-bottom:6px; }
+.form-row input,.form-row select,.form-row textarea{ width:100%; background:var(--card2);
+  border:1px solid var(--line); color:var(--text); padding:9px 11px; border-radius:7px; font-size:13px; }
+.form-row textarea{ min-height:90px; resize:vertical; font-family:monospace; }
+.form-row input:focus,.form-row select:focus,.form-row textarea:focus{ outline:none; border-color:var(--accent); }
+.form-hint{ font-size:11px; color:var(--muted); margin-top:4px; }
+
+/* 开关 */
+.switch-row{ display:flex; align-items:center; justify-content:space-between; padding:14px 0;
+  border-bottom:1px solid var(--line); }
+.switch-row:last-child{ border-bottom:none; }
+.switch-row .desc{ font-size:12px; color:var(--muted); margin-top:2px; }
+.switch{ width:44px; height:24px; background:var(--line); border-radius:20px; position:relative;
+  cursor:pointer; transition:.2s; flex-shrink:0; }
+.switch.on{ background:var(--accent); }
+.switch::after{ content:''; position:absolute; width:18px; height:18px; border-radius:50%; background:#fff;
+  top:3px; left:3px; transition:.2s; }
+.switch.on::after{ left:23px; }
+
+/* 弹窗 */
+.modal-mask{ position:fixed; inset:0; background:rgba(0,0,0,.6); display:flex; align-items:center;
+  justify-content:center; z-index:100; }
+.modal{ background:var(--card); border:1px solid var(--line); border-radius:14px; width:min(520px,92vw);
+  max-height:88vh; display:flex; flex-direction:column; }
+.modal-head{ padding:16px 20px; border-bottom:1px solid var(--line); font-weight:700; font-size:15px;
+  display:flex; justify-content:space-between; align-items:center; }
+.modal-x{ cursor:pointer; color:var(--muted); font-size:18px; }
+.modal-body{ padding:20px; overflow-y:auto; }
+.modal-foot{ padding:14px 20px; border-top:1px solid var(--line); display:flex; justify-content:flex-end; gap:10px; }
+
+/* 提示 */
+.toast{ position:fixed; bottom:28px; left:50%; transform:translateX(-50%) translateY(20px);
+  background:var(--card2); border:1px solid var(--line); padding:12px 22px; border-radius:9px;
+  font-size:13px; opacity:0; pointer-events:none; transition:.25s; z-index:200; box-shadow:0 8px 30px rgba(0,0,0,.4); }
+.toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+.toast.ok{ border-color:var(--green); } .toast.err{ border-color:var(--red); }
+
+/* 消息气泡 */
+.msg{ display:flex; gap:10px; margin-bottom:14px; align-items:flex-start; }
+.msg .avatar{ width:32px; height:32px; border-radius:50%; flex-shrink:0; display:flex; align-items:center;
+  justify-content:center; font-size:13px; font-weight:600; background:var(--card2); color:var(--muted); }
+.msg.out{ flex-direction:row-reverse; }
+.msg.out .avatar{ background:var(--accent); color:#fff; }
+.msg > div:last-child{ max-width:72%; min-width:0; }
+.msg .bubble{ display:inline-block; max-width:100%; padding:9px 13px; border-radius:10px;
+  background:var(--card2); word-break:break-word; text-align:left; }
+.msg.out .bubble{ background:rgba(79,140,255,.2); }
+.msg .meta{ font-size:11px; color:var(--muted); margin-top:4px; }
+.msg.out .meta{ text-align:right; }
+
+.log-line{ font-family:monospace; font-size:12px; padding:6px 0; border-bottom:1px solid var(--line);
+  display:flex; gap:12px; }
+.log-line .t{ color:var(--muted); white-space:nowrap; }
+.log-line .lv{ width:50px; flex-shrink:0; }
+
+.grid-2{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.hl{ color:var(--accent); font-weight:600; }
+.result-box{ background:var(--card2); border:1px solid var(--line); border-radius:8px; padding:14px;
+  font-family:monospace; font-size:12px; white-space:pre-wrap; word-break:break-all; min-height:40px; }
+
+/* 顶部用户 */
+.user-chip{ font-size:12px; color:var(--muted); cursor:pointer; padding:6px 12px; border:1px solid var(--line);
+  border-radius:20px; transition:.15s; }
+.user-chip:hover{ border-color:var(--accent); color:var(--accent); }
+
+/* 登录/注册页 */
+.auth-screen{ position:fixed; inset:0; z-index:500; display:none; align-items:center; justify-content:center;
+  background:radial-gradient(circle at 30% 20%,#1b2742,#0f1420 60%); padding:20px; }
+.auth-card{ width:min(400px,94vw); background:var(--card); border:1px solid var(--line); border-radius:18px;
+  padding:34px 32px; box-shadow:0 20px 60px rgba(0,0,0,.5); }
+.auth-logo{ width:56px; height:56px; border-radius:14px; margin:0 auto 16px; font-size:30px;
+  display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,#4f8cff,#a06bff); }
+.auth-title{ text-align:center; font-size:20px; font-weight:700; }
+.auth-sub{ text-align:center; color:var(--muted); font-size:12px; margin-top:6px; margin-bottom:22px; }
+.auth-tabs{ display:flex; background:var(--card2); border-radius:9px; padding:4px; margin-bottom:20px; }
+.auth-tab{ flex:1; text-align:center; padding:9px; border-radius:6px; cursor:pointer; color:var(--muted); font-size:13px; transition:.15s; }
+.auth-tab.active{ background:var(--accent); color:#fff; font-weight:600; }
+.auth-btn{ width:100%; margin-top:8px; padding:11px; font-size:14px; }
+.auth-err{ color:var(--red); font-size:12px; min-height:18px; margin-top:-6px; margin-bottom:4px; }
+.auth-foot{ text-align:center; font-size:12px; color:var(--muted); margin-top:18px; }
+.auth-foot a{ color:var(--accent); cursor:pointer; }
+.auth-screen code{ background:var(--card2); padding:1px 5px; border-radius:4px; color:var(--amber); }
+
+/* ============ 响应式：适配桌面 / 平板 / 手机 ============ */
+@media(max-width:900px){
+  .grid-2, .two-col{ grid-template-columns:1fr; }
+  /* 侧边栏变为滑出抽屉：默认隐藏 */
+  .sidebar{ position:fixed; left:0; top:0; bottom:0; box-shadow:8px 0 30px rgba(16,24,40,.12); }
+  .sidebar.collapsed{ box-shadow:none; }
+  .sidebar-mask.show{ display:block; }
+  .menu-btn{ display:flex; }
+  .content{ padding:18px 16px 60px; }
+  .clock{ display:none; }
+}
+@media(max-width:600px){
+  .topbar{ padding:0 14px; }
+  .page-title{ font-size:16px; }
+  .badge{ display:none; }
+  .user-chip{ padding:6px 9px; font-size:11px; }
+  .content{ padding:14px 12px 70px; }
+  .stat-card{ padding:15px 16px; }
+  .stat-card .value{ font-size:24px; }
+  .cards-grid{ grid-template-columns:repeat(2,1fr); gap:11px; }
+  .panel-body{ padding:14px; }
+  .modal{ width:94vw; }
+  /* 表格在窄屏可横向滚动，避免撑破布局 */
+  .panel{ overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  .panel table{ min-width:720px; }
+  .panel th,.panel td{ white-space:nowrap; }
+  .panel .empty{ min-width:0; }
+  .toolbar{ gap:8px; }
+  .search{ width:100%; }
+  .grid-2 .form-row{ margin-bottom:10px; }
+}
+@media(max-width:380px){
+  .cards-grid{ grid-template-columns:1fr; }
+}
+
+/* 闲鱼在线聊天布局 */
+.chat-layout{ display:grid; grid-template-columns:300px 1fr; gap:14px; }
+.chat-layout .panel{ min-width:0; }
+.session-item{ padding:12px 16px; border-bottom:1px solid var(--line); cursor:pointer; transition:background .15s; }
+.session-item:hover{ background:var(--card2); }
+.session-item.active{ background:var(--card2); border-left:3px solid var(--accent); }
+.unread-badge{ background:var(--red); color:#fff; font-size:11px; padding:1px 7px; border-radius:10px; }
+.chat-input-bar{ display:flex; gap:8px; padding:12px; border-top:1px solid var(--line); }
+.chat-input-bar input{ flex:1; }
+.chat-img{ max-width:180px; max-height:180px; border-radius:10px; display:block; margin:2px 0; border:1px solid var(--line); object-fit:cover; }
+@media(max-width:760px){ .chat-img{ max-width:148px; max-height:148px; } }
+.session-item .unread-badge{ background:var(--red); color:#fff; font-size:11px; min-width:18px; height:18px;
+  border-radius:9px; display:inline-flex; align-items:center; justify-content:center; padding:0 5px; }
+@media(max-width:760px){ .chat-layout{ grid-template-columns:1fr; } .chat-input-bar{ flex-wrap:wrap; }
+  #sessionList{ max-height:300px !important; } }
+</style>
+</head>
+<body>
+<!-- 登录/注册页 -->
+<div id="authScreen" class="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">🐟</div>
+    <h1 class="auth-title">闲鱼自动发货 · 控制端</h1>
+    <p class="auth-sub">登录后管理商品、卡密、自动回复与发货</p>
+    <div class="auth-tabs">
+      <div class="auth-tab active" id="tabLogin" onclick="switchAuth('login')">登录</div>
+      <div class="auth-tab" id="tabRegister" onclick="switchAuth('register')">注册</div>
+    </div>
+    <div class="form-row"><label>用户名</label><input id="authUser" autocomplete="username" placeholder="请输入用户名"></div>
+    <div class="form-row"><label>密码</label><input id="authPass" type="password" autocomplete="current-password" placeholder="至少 6 位"></div>
+    <div id="authErr" class="auth-err"></div>
+    <button class="btn btn-primary auth-btn" id="authSubmit" onclick="doAuth()">登录</button>
+    <div class="auth-foot" id="authHint">还没有账号？<a onclick="switchAuth('register')">立即注册</a>（首个注册用户为管理员）</div>
+  </div>
+</div>
+
+<div class="sidebar-mask" id="sidebarMask" onclick="closeSidebar()"></div>
+<div class="app" id="appMain" style="display:none">
+  <!-- 侧边栏 -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand-wrap">
+      <div class="brand">
+        <div class="brand-icon">🐟</div>
+        <div><div class="brand-name">闲鱼自动发货</div><div class="brand-sub">精简管理后台</div></div>
+      </div>
+      <button class="login-card" id="loginCard" onclick="goLogin()" title="点击扫码登录闲鱼">
+        <span class="login-ico">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="6" y="2.5" width="12" height="19" rx="2.5"></rect><path d="M10.5 18.5h3"></path>
+          </svg>
+        </span>
+        <span class="login-txt"><b id="loginTitle">扫码登录闲鱼</b><small id="loginSub">未登录 · 点此扫码</small></span>
+        <span class="login-arrow">›</span>
+      </button>
+    </div>
+    <nav id="nav">
+      <div class="nav-group">概览</div>
+      <a class="nav-item active" data-page="dashboard"><span class="ico">📊</span>经营看板</a>
+      <a class="nav-item" data-page="guide"><span class="ico">📖</span>使用教程<span class="nav-badge" style="background:var(--accent)">NEW</span></a>
+      <div class="nav-group">运营</div>
+      <a class="nav-item" data-page="messages"><span class="ico">💬</span>消息会话<span class="nav-badge" id="msgBadge" style="display:none"></span></a>
+      <a class="nav-item" data-page="orders"><span class="ico">📦</span>订单管理</a>
+      <a class="nav-item" data-page="simulate"><span class="ico">⚡</span>模拟测试</a>
+      <div class="nav-group">配置</div>
+      <a class="nav-item" data-page="products"><span class="ico">🏷️</span>商品管理</a>
+      <a class="nav-item" data-page="cards"><span class="ico">🎫</span>卡券管理</a>
+      <a class="nav-item" data-page="codes"><span class="ico">🎟️</span>卡密管理</a>
+      <a class="nav-item" data-page="keywords"><span class="ico">🔑</span>自动回复</a>
+      <a class="nav-item" data-page="rateTexts"><span class="ico">📝</span>评价文案</a>
+      <a class="nav-item" data-page="accounts"><span class="ico">🐟</span>闲鱼账号</a>
+      <a class="nav-item" data-page="settings"><span class="ico">⚙️</span>系统设置</a>
+      <div class="nav-group">系统</div>
+      <a class="nav-item" data-page="logs"><span class="ico">📜</span>运行日志</a>
+      <div class="admin-only" style="display:none">
+        <div class="nav-group">管理后台</div>
+        <a class="nav-item" data-page="adminOverview"><span class="ico">🌐</span>全站概览</a>
+        <a class="nav-item" data-page="adminUsers"><span class="ico">👥</span>用户管理</a>
+      </div>
+    </nav>
+    <div class="sidebar-foot">
+      <span class="status-dot" id="statusDot"></span><span id="statusText">检测中…</span>
+    </div>
+  </aside>
+
+  <!-- 主内容 -->
+  <main class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="menu-btn" id="menuBtn" onclick="toggleSidebar()" aria-label="菜单">☰</button>
+        <div class="page-title" id="pageTitle">经营看板</div>
+      </div>
+      <div class="topbar-right">
+        <span class="clock" id="clock"></span>
+        <span class="badge">v1.1 控制端</span>
+        <span class="user-chip" id="userChip" onclick="logout()">👤 <span id="userName">—</span> · 退出</span>
+      </div>
+    </header>
+    <div class="content" id="content"></div>
+  </main>
+</div>
+
+<!-- 弹窗容器 -->
+<div id="modal" class="modal-mask" style="display:none">
+  <div class="modal">
+    <div class="modal-head"><span id="modalTitle">编辑</span><span class="modal-x" onclick="closeModal()">✕</span></div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+// 认证页逻辑（在 app.js 之前）
+let authMode = 'login';
+let currentUser = { username: '', is_admin: false };
+function switchAuth(mode) {
+  authMode = mode;
+  document.getElementById('tabLogin').classList.toggle('active', mode === 'login');
+  document.getElementById('tabRegister').classList.toggle('active', mode === 'register');
+  document.getElementById('authSubmit').textContent = mode === 'login' ? '登录' : '注册并登录';
+  document.getElementById('authPass').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+  document.getElementById('authErr').textContent = '';
+  document.getElementById('authHint').innerHTML = mode === 'login'
+    ? '还没有账号？<a onclick="switchAuth(\'register\')">立即注册</a>（首个注册用户为管理员）'
+    : '已有账号？<a onclick="switchAuth(\'login\')">返回登录</a>';
+}
+// token 存 localStorage —— 反代/网关环境下 Cookie 可能丢失，用 Bearer header 兜底
+function getToken() { return localStorage.getItem('wb_token') || ''; }
+function setToken(t) { if (t) localStorage.setItem('wb_token', t); else localStorage.removeItem('wb_token'); }
+function authHeaders(extra = {}) {
+  const h = Object.assign({}, extra);
+  const t = getToken();
+  if (t) h['Authorization'] = 'Bearer ' + t;
+  return h;
+}
+async function doAuth() {
+  const u = document.getElementById('authUser').value.trim();
+  const p = document.getElementById('authPass').value;
+  const err = document.getElementById('authErr');
+  if (!u || !p) { err.textContent = '请填写用户名和密码'; return; }
+  const btn = document.getElementById('authSubmit');
+  btn.disabled = true; btn.textContent = '请稍候…'; err.textContent = '';
+  try {
+    const r = await fetch('/api/auth/' + authMode, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: u, password: p })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.detail || '操作失败');
+    // 关键：保存服务端返回的 token，后续所有请求都带它
+    setToken(d.token);
+    currentUser = { username: d.username || u, is_admin: !!d.is_admin };
+    document.getElementById('userName').textContent = d.username || u;
+    applyAdminUI();
+    showApp();
+  } catch (e) {
+    err.textContent = e.message;
+    btn.disabled = false; btn.textContent = authMode === 'login' ? '登录' : '注册并登录';
+  }
+}
+function logout() {
+  const t = getToken();
+  fetch('/api/auth/logout' + (t ? '?token=' + encodeURIComponent(t) : ''), { method: 'POST', headers: authHeaders() }).finally(() => {
+    setToken('');
+    document.getElementById('authScreen').style.display = 'flex';
+    document.getElementById('appMain').style.display = 'none';
+  });
+}
+function applyAdminUI() {
+  // 管理员标识
+  const chip = document.getElementById('userName');
+  if (chip) chip.innerHTML = (currentUser.username || '—') + (currentUser.is_admin ? ' <span style="color:#d9860b;font-weight:700">★管理员</span>' : '');
+  // 管理员菜单项显隐
+  document.querySelectorAll('.admin-only').forEach(el => {
+    el.style.display = currentUser.is_admin ? '' : 'none';
+  });
+}
+function showApp() {
+  document.getElementById('authScreen').style.display = 'none';
+  document.getElementById('appMain').style.display = 'flex';
+  applyAdminUI();
+  initSidebar();
+  if (window.__bootApp) window.__bootApp();
+  else if (window.render) { render(); checkHealth(); }
+}
+// 回车提交
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.getElementById('authScreen').style.display !== 'none' && document.activeElement.tagName === 'INPUT') doAuth();
+});
+// 启动：先校验登录态
+(async function boot() {
+  try {
+    const bt = getToken();
+    const r = await fetch('/api/auth/me' + (bt ? '?token=' + encodeURIComponent(bt) : ''), { headers: authHeaders() });
+    if (r.ok) {
+      const d = await r.json();
+      currentUser = { username: d.username, is_admin: !!d.is_admin };
+      document.getElementById('userName').textContent = d.username;
+      applyAdminUI();
+      showApp();
+    } else {
+      setToken('');
+      document.getElementById('authScreen').style.display = 'flex';
+      document.getElementById('appMain').style.display = 'none';
+    }
+  } catch (e) {
+    document.getElementById('authScreen').style.display = 'flex';
+    document.getElementById('appMain').style.display = 'none';
+  }
+})();
+</script>
+<script>
+// 闲鱼自动发货系统 · 前端逻辑
+const API = '';
+let currentPage = 'dashboard';
+let cache = {};
+
+// ---------- 记住停留位置：刷新后回到同一页同一处 ----------
+const VIEW_KEY = 'xy_view_v1';
+let VIEW = { page: 'dashboard', pages: {} };
+try {
+  const v = JSON.parse(localStorage.getItem(VIEW_KEY) || '{}');
+  if (v && typeof v === 'object') { VIEW.page = v.page || 'dashboard'; VIEW.pages = v.pages || {}; }
+} catch (e) {}
+let __viewTimer = null, __restoring = false;
+function scroller() { return document.getElementById('content'); }
+function persistView() {
+  try { localStorage.setItem(VIEW_KEY, JSON.stringify(VIEW)); } catch (e) {}
+}
+function saveView() {
+  if (__restoring) return;
+  const el = scroller();
+  VIEW.page = currentPage;
+  VIEW.pages[currentPage] = Math.round((el ? el.scrollTop : window.scrollY) || 0);
+  persistView();
+}
+const __scrollerEl = document.getElementById('content');
+if (__scrollerEl) {
+  __scrollerEl.addEventListener('scroll', () => {
+    clearTimeout(__viewTimer); __viewTimer = setTimeout(saveView, 150);
+  }, { passive: true });
+}
+function restoreViewScroll(page) {
+  const y = (VIEW.pages && VIEW.pages[page]) || 0;
+  if (!y) return;
+  __restoring = true;
+  let tries = 0;
+  const tick = () => {
+    if (currentPage !== page) { __restoring = false; return; }
+    const el = scroller();
+    if (el) {
+      const max = Math.max(0, el.scrollHeight - el.clientHeight);
+      el.scrollTop = Math.min(y, max);
+    } else {
+      window.scrollTo(0, y);
+    }
+    if (++tries < 6) setTimeout(tick, 120 * tries);
+    else setTimeout(() => { __restoring = false; }, 200);
+  };
+  setTimeout(tick, 0);
+}
+function bootView() {
+  let page = VIEW.page || 'dashboard';
+  if (!TITLES[page] || (!currentUser.is_admin && (page === 'adminOverview' || page === 'adminUsers'))) page = 'dashboard';
+  currentPage = page;
+  VIEW.page = page; persistView();
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.page === page));
+  document.getElementById('pageTitle').textContent = TITLES[page] || '';
+  render();
+  restoreViewScroll(page);
+}
+
+// ---------- 工具 ----------
+async function api(path, opts = {}) {
+  // 反代网关会吞掉 Authorization header 和 Set-Cookie，故把 token 拼进 URL query（网关透传）
+  opts.headers = authHeaders(opts.headers || {});
+  const t = getToken();
+  let url = API + path;
+  if (t) url += (url.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(t);
+  const r = await fetch(url, opts);
+  if (r.status === 401) {
+    setToken('');
+    document.getElementById('authScreen').style.display = 'flex';
+    document.getElementById('appMain').style.display = 'none';
+    throw new Error('登录已过期，请重新登录');
+  }
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || ('HTTP ' + r.status));
+  return r.json();
+}
+const post = (p, body) => api(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+const put = (p, body) => api(p, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+const patch = (p, body) => api(p, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+const del = (p) => api(p, { method: 'DELETE' });
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (n) => '¥' + Number(n || 0).toFixed(2);
+function toast(msg, type = '') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast show ' + type;
+  clearTimeout(t._t); t._t = setTimeout(() => t.className = 'toast', 2200);
+}
+function openModal(title, bodyHtml, footHtml) {
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalBody').innerHTML = bodyHtml;
+  document.getElementById('modalFoot').innerHTML = footHtml;
+  document.getElementById('modal').style.display = 'flex';
+}
+function closeModal() { document.getElementById('modal').style.display = 'none'; }
+// 二次确认：第一步说明要做什么，点「下一步」后弹红色警告，必须再点一次「确认删除」才真正执行。
+// 所有删除/清空操作统一走这里，避免误触一次就把数据删掉。
+function confirmDo(msg, fn) {
+  openModal('请确认 · 第 1 步 / 共 2 步',
+    `<div style="line-height:1.75">${esc(msg)}</div>
+     <div style="margin-top:10px;font-size:12px;color:var(--muted)">为防误删，需要确认两次。下一步会再次向你确认。</div>`,
+    `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="cfmStep1">下一步</button>`);
+  document.getElementById('cfmStep1').onclick = () => {
+    openModal('⚠️ 再次确认 · 第 2 步 / 共 2 步',
+      `<div style="background:rgba(229,72,77,.12);border:1px solid var(--red);border-radius:8px;padding:14px;line-height:1.75">
+         <b style="color:var(--red);font-size:14px">此操作不可恢复，请再确认一次</b>
+         <div style="margin-top:8px;color:var(--muted);font-size:12px">${esc(msg)}</div>
+       </div>`,
+      `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-danger" id="cfmStep2">确认删除</button>`);
+    document.getElementById('cfmStep2').onclick = () => { closeModal(); fn(); };
+  };
+}
+
+// ---------- 侧边栏抽屉 ----------
+const isMobile = () => window.innerWidth <= 900;
+function applySidebar() {
+  const sb = document.getElementById('sidebar');
+  const mask = document.getElementById('sidebarMask');
+  if (isMobile()) {
+    // 手机/平板：收起态由 .collapsed 控制，遮罩同步
+    mask.classList.toggle('show', !sb.classList.contains('collapsed'));
+  } else {
+    mask.classList.remove('show');
+  }
+}
+function initSidebar() {
+  const sb = document.getElementById('sidebar');
+  // 移动端默认收起，桌面端默认展开
+  sb.classList.toggle('collapsed', isMobile());
+  applySidebar();
+}
+function toggleSidebar() {
+  const sb = document.getElementById('sidebar');
+  sb.classList.toggle('collapsed');
+  applySidebar();
+}
+function closeSidebar() {
+  const sb = document.getElementById('sidebar');
+  sb.classList.add('collapsed');
+  applySidebar();
+}
+window.addEventListener('resize', () => {
+  const sb = document.getElementById('sidebar');
+  sb.classList.toggle('collapsed', isMobile());
+  applySidebar();
+});
+
+// ---------- 导航 ----------
+const TITLES = { dashboard: '经营看板', guide: '使用教程', messages: '消息会话', orders: '订单管理', simulate: '模拟测试',
+  products: '商品管理', cards: '卡券管理', codes: '卡密管理', keywords: '自动回复', rateTexts: '评价文案', accounts: '闲鱼账号', settings: '系统设置', logs: '运行日志',
+  adminOverview: '全站概览', adminUsers: '用户管理' };
+document.getElementById('nav').addEventListener('click', e => {
+  const item = e.target.closest('.nav-item'); if (!item) return;
+  saveView();                                 // 先记住离开页面的位置
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  item.classList.add('active');
+  currentPage = item.dataset.page;
+  VIEW.page = currentPage; persistView();   // 当前页也要记住，刷新才能回来
+  document.getElementById('pageTitle').textContent = TITLES[currentPage];
+  const sc = document.getElementById('content'); if (sc) sc.scrollTop = 0;
+  window.scrollTo(0, 0);
+  render();
+  restoreViewScroll(currentPage);              // 回到该页上次停留处
+  if (isMobile()) closeSidebar(); // 选中后收起侧边栏，展示内容
+});
+function render() {
+  if (!currentUser.is_admin && (currentPage === 'adminOverview' || currentPage === 'adminUsers')) {
+    currentPage = 'dashboard';
+  }
+  const fn = { dashboard: pageDashboard, guide: pageGuide, messages: pageMessages, orders: pageOrders, simulate: pageSimulate,
+    products: pageProducts, cards: pageCards, codes: pageCodes, keywords: pageKeywords, rateTexts: pageRateTexts,
+    accounts: pageAccounts, settings: pageSettings, logs: pageLogs,
+    adminOverview: pageAdminOverview, adminUsers: pageAdminUsers }[currentPage];
+  fn && fn();
+}
+function refresh() {
+  // 刷新后保持当前滚动位置，避免长列表操作（发货/补发/删除）后跳回顶部要重新找
+  const sc = scroller();
+  const y = sc ? sc.scrollTop : (window.scrollY || 0);
+  render();
+  setTimeout(() => {
+    const el = scroller();
+    if (el) el.scrollTop = Math.min(y, Math.max(0, el.scrollHeight - el.clientHeight));
+    else window.scrollTo(0, y);
+  }, 120);
+  refreshLoginCard();
+}
+
+// ---------- 仪表盘 ----------
+async function pageDashboard() {
+  const c = document.getElementById('content');
+  c.innerHTML = '<div class="empty">加载中…</div>';
+  const d = await api('/api/dashboard');
+  const on = d.auto_reply === 'on' && d.auto_delivery === 'on';
+  c.innerHTML = `
+    <div class="cards-grid">
+      <div class="stat-card"><div class="label">💰 累计营收</div><div class="value c-green">${money(d.revenue)}</div><div class="sub">今日 ${money(d.today_revenue)}</div></div>
+      <div class="stat-card"><div class="label">📦 订单总数</div><div class="value c-accent">${d.orders}</div><div class="sub">今日 ${d.today_orders} 单</div></div>
+      <div class="stat-card"><div class="label">🎫 可用卡密</div><div class="value c-purple">${d.codes_unused ?? d.cards_unused}</div><div class="sub">已用 ${d.codes_used ?? d.cards_used} · 有数量上限</div></div>
+      <div class="stat-card"><div class="label">🎟️ 可用卡券</div><div class="value c-accent">${d.cards_active ?? 0}</div><div class="sub">文字 + 图片 · 可无限复用</div></div>
+      <div class="stat-card"><div class="label">🏷️ 在售商品</div><div class="value c-amber">${d.products}</div><div class="sub">种</div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><span>自动化状态</span><span class="sub">核心开关</span></div>
+      <div class="panel-body">
+        <div class="two-col">
+          <div class="stat-card" style="margin:0">
+            <div class="label">💬 自动回复</div>
+            <div class="value ${d.auto_reply==='on'?'c-green':'c-red'}" style="font-size:20px;margin-top:10px">${d.auto_reply==='on'?'运行中':'已关闭'}</div>
+          </div>
+          <div class="stat-card" style="margin:0">
+            <div class="label">📤 自动发货</div>
+            <div class="value ${d.auto_delivery==='on'?'c-green':'c-red'}" style="font-size:20px;margin-top:10px">${d.auto_delivery==='on'?'运行中':'已关闭'}</div>
+          </div>
+        </div>
+        ${d.low_stock.length ? `<div style="margin-top:16px;padding:12px 14px;background:rgba(255,181,71,.1);border:1px solid var(--amber);border-radius:8px;font-size:13px">⚠️ 低库存预警：${d.low_stock.map(x=>`分组 [${esc(x.group_name)}] 仅剩 ${x.n} 张`).join('，')}</div>` : ''}
+      </div>
+    </div>
+    <div class="two-col">
+      <div class="panel">
+        <div class="panel-head"><span>最近订单</span><a class="sub" style="cursor:pointer;color:var(--accent)" onclick="go('orders')">查看全部 →</a></div>
+        <div class="panel-body" style="padding:0">
+          ${d.recent_orders.length ? `<table><thead><tr><th>订单号</th><th>买家</th><th>商品</th><th>金额</th><th>状态</th></tr></thead><tbody>
+            ${d.recent_orders.map(o=>`<tr><td class="code-cell">${esc(o.order_no)}</td><td>${esc(o.buyer)}</td><td>${esc(o.product_name)}</td><td>${money(o.price)}</td><td>${statusTag(o.status)}</td></tr>`).join('')}
+          </tbody></table>` : '<div class="empty">暂无订单，去「模拟测试」下一单试试</div>'}
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><span>最近动态</span><a class="sub" style="cursor:pointer;color:var(--accent)" onclick="go('logs')">全部日志 →</a></div>
+        <div class="panel-body" style="padding:8px 18px">
+          ${d.recent_logs.length ? d.recent_logs.map(l=>`<div class="log-line"><span class="t">${esc(l.created_at)}</span><span class="lv ${l.level==='warn'?'c-amber':''}">${esc(l.type)}</span><span>${esc(l.message)}</span></div>`).join('') : '<div class="empty">暂无日志</div>'}
+        </div>
+      </div>
+    </div>`;
+}
+// ---------- 使用教程（面向用户） ----------
+function pageGuide() {
+  const c = document.getElementById('content');
+  const feat = (ic, bg, color, title, desc, page) => `
+    <div class="guide-feature">
+      <div class="ic" style="background:${bg};color:${color}">${ic}</div>
+      <h4>${title}</h4><p>${desc}</p>
+      ${page ? `<span class="golink" onclick="go('${page}')">前往使用 →</span>` : ''}
+    </div>`;
+  c.innerHTML = `
+    <div class="guide-hero">
+      <span class="hero-badge">🎉 新手必读 · 3 分钟上手</span>
+      <h1>欢迎使用闲鱼自动发货系统</h1>
+      <p>这是一套帮你「7×24 小时自动回复买家、自动发货卡券/卡密」的工具。跟着下面的步骤配置好，买家付款后系统会自动把内容发到闲鱼聊天里，你不用再熬夜盯单。本页按「快速上手 → 功能介绍 → 核心概念 → 常见问题」组织，点了目录可直接跳转。</p>
+    </div>
+
+    <div class="guide-toc">
+      <a href="#g-start">🚀 快速上手</a>
+      <a href="#g-func">🧩 功能介绍</a>
+      <a href="#g-concept">📌 核心概念</a>
+      <a href="#g-ship">📦 发货方式</a>
+      <a href="#g-faq">❓ 常见问题</a>
+    </div>
+
+    <section class="guide-sec" id="g-start">
+      <h2>🚀 快速上手</h2>
+      <div class="guide-sub">按这 4 步走，最快几分钟就能让系统跑起来</div>
+      <div class="guide-steps">
+        <div class="guide-step"><div class="num">1</div><div class="body">
+          <h3>登录你的闲鱼账号</h3>
+          <p>点击左侧最上方的红色「扫码登录闲鱼」按钮，用闲鱼 App 扫码登录。登录后左侧状态灯变绿、显示「已连接」即成功。系统靠这个长连接实时监听买家消息和付款。</p>
+          <span class="hint" onclick="go('accounts')">去「闲鱼账号」查看 →</span>
+        </div></div>
+        <div class="guide-step"><div class="num">2</div><div class="body">
+          <h3>准备发货内容（卡券 / 卡密）</h3>
+          <p>可无限复用的文字+图片内容放「卡券」；有库存、一条一码的内容放「卡密」。建好后可以关联到对应商品，系统发货时就知道该发哪份内容。</p>
+          <span class="hint" onclick="go('cards')">去「卡券管理」 →</span>
+          <span class="hint" onclick="go('codes')">去「卡密管理」 →</span>
+        </div></div>
+        <div class="guide-step"><div class="num">3</div><div class="body">
+          <h3>配置商品与发货方式</h3>
+          <p>在「商品管理」里编辑商品，绑定要发的卡券/卡密，并选择发货方式：是「仅发卡券、不点平台发货」，还是「发完自动点平台发货」。改图片/详情/价格后会同步到闲鱼平台。</p>
+          <span class="hint" onclick="go('products')">去「商品管理」 →</span>
+        </div></div>
+        <div class="guide-step"><div class="num">4</div><div class="body">
+          <h3>打开自动化开关</h3>
+          <p>在「系统设置」里打开「自动回复」和「自动发货」总开关。买家付款后系统会自动识别订单、取内容、发到闲鱼聊天。经营看板可随时查看运行状态。就算付款消息偶尔没推送，兜底任务也会在 60 秒内自动补发，不会漏单。</p>
+          <span class="hint" onclick="go('settings')">去「系统设置」 →</span>
+        </div></div>
+      </div>
+    </section>
+
+    <section class="guide-sec" id="g-func">
+      <h2>🧩 功能介绍</h2>
+      <div class="guide-sub">每个菜单是干什么的，点卡片右下角可直接进入</div>
+      <div class="guide-grid">
+        ${feat('📊','rgba(79,124,255,.12)','var(--accent)','经营看板','营收、订单数、卡券卡密余量一目了然，还能看到自动化开关状态和最近动态。','dashboard')}
+        ${feat('💬','rgba(46,204,143,.12)','var(--green)','消息会话','查看与买家的聊天记录；配合「自动回复」可按关键词自动应答，无人值守。','messages')}
+        ${feat('📦','rgba(255,181,71,.12)','var(--amber)','订单管理','所有闲鱼真实订单都在这里。可查看状态、手动发货、补发、同步平台订单。','orders')}
+        ${feat('⚡','rgba(124,77,255,.12)','var(--purple)','模拟测试','不花真钱下一笔测试单，验证自动回复和自动发货是否配置正确。','simulate')}
+        ${feat('🏷️','rgba(79,124,255,.12)','var(--accent)','商品管理','添加/编辑商品，绑定发货内容、设置发货方式与延迟，改动同步到闲鱼。','products')}
+        ${feat('🎫','rgba(46,204,143,.12)','var(--green)','卡券管理','可无限复用的发货内容，文字为主可插图。一个名字+一份内容+关联商品即可。','cards')}
+        ${feat('🎟️','rgba(124,77,255,.12)','var(--purple)','卡密管理','有库存的发货内容，一行一条、自动取号。支持分组、整表/分组/单个删除。','codes')}
+        ${feat('🔑','rgba(255,181,71,.12)','var(--amber)','自动回复','维护关键词与回复语，买家问什么就答什么，支持优先级与默认回复。','keywords')}
+        ${feat('📝','rgba(79,124,255,.12)','var(--accent)','评价文案','上传或粘贴文案自动拆句，交易完成后随机挑选给买家好评。','rateTexts')}
+        ${feat('🐟','rgba(46,204,143,.12)','var(--green)','闲鱼账号','扫码登录、查看连接状态、Cookie 续期；账号离线时发货会停。','accounts')}
+        ${feat('📜','rgba(139,151,176,.12)','var(--muted)','运行日志','发货、同步、连接等所有动作都有记录，出问题来这里排查。','logs')}
+      </div>
+    </section>
+
+    <section class="guide-sec" id="g-concept">
+      <h2>📌 核心概念：卡券 vs 卡密</h2>
+      <div class="guide-sub">这是最容易搞混的地方，两者完全不同，别用错</div>
+      <div class="guide-two">
+        <div class="guide-compare a">
+          <h4>🎫 卡券</h4>
+          <ul>
+            <li>可无限复用，发出去还能再发</li>
+            <li>没有库存概念，不会用完</li>
+            <li>文字为主，可以插入图片</li>
+            <li>一个名字 + 一份内容 + 关联商品</li>
+            <li>适合：会员账号、教程、说明等通用内容</li>
+          </ul>
+        </div>
+        <div class="guide-compare b">
+          <h4>🎟️ 卡密</h4>
+          <ul>
+            <li>有库存，发出一条少一条</li>
+            <li>一行一条，系统自动取用</li>
+            <li>支持分组管理（如 vip、月卡）</li>
+            <li>买家拍 N 件就发 N 条</li>
+            <li>适合：兑换码、激活码、一对一的码</li>
+          </ul>
+        </div>
+      </div>
+      <div class="guide-note" style="margin-top:14px"><b>记住一句话：</b>能反复发的是卡券，发出一条少一条的是卡密。给商品绑定发货内容时，先想清楚你要发的是哪一种，选错了就会发错内容或库存对不上。</div>
+    </section>
+
+    <section class="guide-sec" id="g-ship">
+      <h2>📦 发货方式怎么选</h2>
+      <div class="guide-sub">在商品管理里，每个商品都有「发货方式」开关</div>
+      <div class="guide-two">
+        <div class="guide-compare a">
+          <h4>方式一：仅发卡券 · 不点平台发货</h4>
+          <ul>
+            <li>系统把内容发到闲鱼聊天</li>
+            <li>不点闲鱼平台的「发货」按钮</li>
+            <li>卡券送达后，本地订单直接标记「已发货」</li>
+            <li>适合：不想在闲鱼点发货、以本地订单状态为准</li>
+          </ul>
+        </div>
+        <div class="guide-compare b">
+          <h4>方式二：自动点发货</h4>
+          <ul>
+            <li>系统把内容发到闲鱼聊天</li>
+            <li>同时自动点平台「发货」</li>
+            <li>订单变成「已发货」</li>
+            <li>适合：全自动无人值守、发完即完成交易</li>
+          </ul>
+        </div>
+      </div>
+      <div class="guide-note" style="margin-top:14px"><b>发货凭证：</b>如果你的卡券是纯文字，可以开启「填写到无需邮寄凭证」，系统会直接把文字作为发货凭证提交，此时不再私聊发送卡券内容。带图片的卡券不支持此方式，会自动关闭。</div>
+    </section>
+
+    <section class="guide-sec" id="g-faq">
+      <h2>❓ 常见问题</h2>
+      <div class="guide-sub">遇到问题先看这里，再看运行日志</div>
+      <div class="panel" style="margin-bottom:0">
+        <div class="panel-body" style="padding:6px 18px">
+          <div style="padding:12px 0;border-bottom:1px solid var(--line)">
+            <b style="font-size:13px">Q：买家付款了，但没收到内容？</b>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.8">先看「运行日志」有没有发货记录。系统有兜底任务，就算付款消息没推送，60 秒内也会自动补发。若仍没有，检查：账号是否在线、商品是否绑定了发货内容、自动发货总开关是否打开。</div>
+          </div>
+          <div style="padding:12px 0;border-bottom:1px solid var(--line)">
+            <b style="font-size:13px">Q：左侧状态灯变红了 / 账号离线？</b>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.8">说明闲鱼连接断了或 Cookie 过期。去「闲鱼账号」重新扫码登录或续期。离线期间不会发货，重新连上后兜底任务会补发漏掉的订单。</div>
+          </div>
+          <div style="padding:12px 0;border-bottom:1px solid var(--line)">
+            <b style="font-size:13px">Q：改了闲鱼上的商品，本地没同步？</b>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.8">在「商品管理」里编辑并保存，改动会同步到闲鱼平台；反过来在闲鱼 App 手动改的，可用「同步闲鱼订单/商品」把状态拉回来。平台已发货的订单同步后会更新为已发货。</div>
+          </div>
+          <div style="padding:12px 0">
+            <b style="font-size:13px">Q：卖虚拟商品怕发错人 / 重复发？</b>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.8">系统只用闲鱼真实订单号做幂等，同一笔订单只发一次；而且会给买家创建真实会话，内容不会发进空会话。多数量订单按件数取对应条数，不会少发或重复扣库存。</div>
+          </div>
+        </div>
+      </div>
+      <div class="guide-note" style="margin-top:16px">💡 还有问题？把「运行日志」里的相关记录截图，按时间对照订单号排查，通常能快速定位。日志会显示同步、取券、发送、确认发货每一步。</div>
+    </section>`;
+}
+function go(page) { document.querySelector(`.nav-item[data-page="${page}"]`).click(); }
+function statusTag(s) {
+  const map = {
+    shipped: ['tag-green', '已发货'],
+    card_sent: ['tag-amber', '已发卡券 · 待发货'],
+    pending: ['tag-gray', '待处理'],
+    cancelled: ['tag-gray', '已取消'],
+    refunding: ['tag-red', '退款中'],
+    refunded: ['tag-red', '已退款'],
+  };
+  const [cls, txt] = map[s] || ['tag-gray', s];
+  return `<span class="tag ${cls}">${txt}</span>`;
+}
+
+// ---------- 商品 ----------
+async function pageProducts() {
+  const [list, accounts, cards, groups] = await Promise.all([api('/api/products'), api('/api/accounts'), api('/api/cards'), api('/api/card_groups')]);
+  cache.products = list; cache.accounts = accounts; cache.cards = cards; cache.cardGroups = groups;
+  const hasXy = list.some(p=>p.source==='xianyu');
+  document.getElementById('content').innerHTML = `
+    <div class="toolbar">
+      <button class="btn btn-primary" onclick="fetchProductsModal()">⬇️ 从闲鱼账号获取商品</button>
+      <button class="btn" onclick="editProduct()">＋ 手动新增</button>
+      <input class="search" id="productKw" placeholder="搜商品名 / ID" value="${esc(PRODUCT_UI.kw||'')}" oninput="PRODUCT_UI.kw=this.value;filterProducts()" style="width:170px">
+      <select class="search" id="filterAccount" onchange="PRODUCT_UI.acc=this.value;filterProducts()" style="width:150px">
+        <option value="">所有账号</option>${accounts.map(a=>`<option value="${a.id}" ${String(PRODUCT_UI.acc)===String(a.id)?'selected':''}>${esc(a.alias||a.account)}</option>`).join('')}
+      </select>
+      <select class="search" id="filterXyStatus" onchange="PRODUCT_UI.xs=this.value;filterProducts()" style="width:130px">
+        <option value="">全部状态</option><option value="onsale" ${PRODUCT_UI.xs==='onsale'?'selected':''}>在售</option><option value="offline" ${PRODUCT_UI.xs==='offline'?'selected':''}>已下架</option>
+      </select>
+      <span class="spacer"></span><button class="btn" onclick="refresh()">🔄 刷新</button>
+      <span class="sub" style="color:var(--muted)" id="productCount">共 ${list.length} 个商品</span>
+    </div>
+    ${hasXy?`<div class="panel-body" style="font-size:12px;color:var(--muted);padding:8px 14px;background:var(--card2);border-radius:8px;margin-bottom:12px">
+      💡 从闲鱼拉取的商品会同步在售状态：<b>下架商品自动标记「已下架」</b>（灰色），再次同步若重新上架会自动恢复在售。
+    </div>`:''}
+    <div class="panel"><div class="panel-body" style="padding:0" id="productTable"></div></div>`;
+  renderProductTable(list);
+}
+// 发货方式只有一个开关：商品的 auto_confirm。
+//   auto_confirm=1 → 自动点发货（发卡券后自动点闲鱼「已发货」，订单变已发货）
+//   auto_confirm=0 → 仅发卡券·保持待发货（卡券发给买家，平台订单仍是待发货，你去 APP 手动点）
+// 旧的 only_card 三级取或已废弃，这里把历史残留的 only_card=1 迁移成 auto_confirm=0 显示。
+function effectiveOnlyCard(p){
+  const val = p.auto_confirm;
+  const legacy = (val===undefined || val===null || val==='') ? int(p.only_card)===1 : false;
+  const pointShip = legacy ? false : int(val)!==0;   // 是否点平台发货
+  return {on: !pointShip, pointShip};   // on=保持待发货（兼容旧字段名）
+}
+
+function renderProductTable(list){
+  const el=document.getElementById('productTable'); if(!el)return;
+  const groups = cache.cardGroups || [];
+  const cards = (cache.cards || []).filter(c => ((c.type||'code') !== 'code') || c.status === 'unused');
+  const deliveryValue = p => p.delivery_type==='card' ? (p.card_id?'c:'+p.card_id:'none')
+    : p.delivery_type==='fixed' ? 'fixed' : (p.card_group?'g:'+p.card_group:'none');
+  el.innerHTML = list.length ? `<table class="rtable ptable"><thead><tr><th>商品</th><th>价格</th><th>发货内容</th><th>自动发卡券</th><th>发货方式</th><th>自动评价</th><th>延迟（秒）</th><th style="width:120px">操作</th></tr></thead><tbody>
+    ${list.map(p => {
+      const dv = deliveryValue(p);
+      const oc = effectiveOnlyCard(p);
+      return `<tr data-id="${p.id}" data-account="${p.account_id||0}" data-xystatus="${esc(p.xianyu_status||'')}" data-search="${esc(((p.name||'')+' '+(p.item_id||'')+' '+(p.spec||'')).toLowerCase())}">
+      <td><div class="p-title"><span class="p-namebox">${p.image?`<img class="p-img" src="${esc(p.image)}">`:''}
+        <b class="p-name">${esc(p.name)}</b></span>${p.spec?`<span class="tag tag-gray">${esc(p.spec)}</span>`:''}
+        <span class="p-meta">
+          <span>${p.source==='xianyu'?'闲鱼同步':'手动'}</span>${p.item_id?`<span class="p-id">· ID ${esc(p.item_id)}</span>`:''}
+          ${p.delivery_type==='fixed'?'<span>· 固定内容</span>':''}<span class="oc-badge">${oc.on?' · <span style="color:var(--amber)">不点平台发货</span>':''}</span>
+          ${p.source==='xianyu'?(p.xianyu_status==='offline'?'<span>· 已下架</span>':'<span>· 在售</span>'):(p.status==='off'?'<span>· 停用</span>':'')}
+        </span></div></td>
+      <td data-label="价格">${money(p.price)}</td>
+      <td data-label="发货内容"><div class="p-dv">
+        <select class="p-strategy" data-prev="${esc(dv)}" title="选择这张商品发货时用的卡密分组或卡券" onchange="setProductDelivery(${p.id}, this)">
+        <option value="none" ${dv==='none'?'selected':''}>未设置</option>
+        ${groups.length?`<optgroup label="卡密分组">${groups.map(g=>`<option value="g:${esc(g.name)}" ${dv==='g:'+g.name?'selected':''}>${esc(g.name)}（${g.code_unused} 条可用）</option>`).join('')}</optgroup>`:''}
+        ${cards.length?`<optgroup label="卡券">${cards.map(c=>`<option value="c:${c.id}" ${dv==='c:'+c.id?'selected':''}>卡券：${esc(c.name||c.group_name)}</option>`).join('')}</optgroup>`:''}
+        <option value="fixed" ${dv==='fixed'?'selected':''} title="${esc((p.delivery_content||'').replace(/\n/g,' '))}">${dv==='fixed' ? ('固定：'+esc((p.delivery_content||'（空）').replace(/\n/g,' ').slice(0,12))) : '固定内容…'}</option>
+        </select>
+      </div></td>
+      <td class="tri" data-label="自动发卡券"><span class="sw ${int(p.auto_ship)!==0?'on':''}" title="开=买家付款后自动把卡券发给买家；关=订单挂起转人工。发完后订单是否点发货，看右边「发货方式」" onclick="toggleSw(this,'auto_ship',${p.id})"></span></td>
+      <td class="tri" data-label="发货方式"><div class="ship-mode">
+        <button class="${oc.on?'on keep':''}" title="仅把卡券发给买家，不去闲鱼点发货；本地订单直接标记已发货" onclick="setShipMode(${p.id},0)">仅发卡券·不点平台发货</button>
+        <button class="${oc.pointShip?'on':''}" title="发卡券后自动点闲鱼「已发货」，订单变为已发货" onclick="setShipMode(${p.id},1)">自动点发货</button>
+      </div></td>
+      <td class="tri" data-label="自动评价"><span class="sw ${int(p.auto_rate)!==0?'on':''}" title="发货后自动好评" onclick="toggleSw(this,'auto_rate',${p.id})"></span></td>
+      <td data-label="延迟"><div class="p-delay">
+        <input type="number" min="0" max="3600" value="${int(p.delay_min)}" onchange="setDelay(${p.id},'delay_min',this)">
+        <span>~</span>
+        <input type="number" min="0" max="3600" value="${int(p.delay_max)}" onchange="setDelay(${p.id},'delay_max',this)">
+      </div></td>
+      <td style="white-space:nowrap"><button class="btn btn-sm" onclick="editProduct(${p.id})">编辑</button> <button class="btn btn-sm btn-danger" onclick="delProduct(${p.id}, this)">删除</button></td>
+    </tr>`; }).join('')}</tbody></table>` : '<div class="empty">暂无商品，点「从闲鱼账号获取商品」开始同步</div>';
+}
+function int(v){ const n=parseInt(v); return isNaN(n)?0:n; }
+
+// 行内改「发货内容」：卡密分组 / 卡券 / 固定内容
+async function setProductDelivery(id, el){
+  const v = el.value, prev = el.dataset.prev || 'none';
+  const p = (cache.products || []).find(x => x.id === id);
+  try {
+    if (v === 'fixed') { fixedContentModal(id, el); return; }
+    if (v === 'none') await patch(`/api/products/${id}/strategy`, { delivery_type: 'code', card_group: '', card_id: 0 });
+    else if (v.startsWith('g:')) await patch(`/api/products/${id}/strategy`, { delivery_type: 'code', card_group: v.slice(2), card_id: 0 });
+    else if (v.startsWith('c:')) await patch(`/api/products/${id}/strategy`, { delivery_type: 'card', card_id: parseInt(v.slice(2)) || 0 });
+    if (p) { p.delivery_type = v.startsWith('c:') ? 'card' : (v === 'fixed' ? 'fixed' : 'code');
+             p.card_group = v.startsWith('g:') ? v.slice(2) : ''; p.card_id = v.startsWith('c:') ? (parseInt(v.slice(2))||0) : 0; }
+    el.dataset.prev = v;
+    toast('已更新','ok');
+  } catch (e) { el.value = prev; toast(e.message, 'err'); }
+}
+
+function fixedContentModal(id, el){
+  const p = (cache.products || []).find(x => x.id === id);
+  openModal('固定发货内容', `
+    <div class="form-row"><label>每次发货都发这段内容</label>
+      <textarea id="fc_text" style="min-height:140px" placeholder="下载链接、提取码、使用说明…">${esc(p?.delivery_content||'')}</textarea></div>
+  `, `<button class="btn" onclick="closeModal(); if(window.__fcEl) window.__fcEl.value=window.__fcPrev||'none'">取消</button><button class="btn btn-primary" id="fcSave">保存</button>`);
+  window.__fcEl = el; window.__fcPrev = el.dataset.prev || 'none';
+  document.getElementById('fcSave').onclick = async () => {
+    const txt = document.getElementById('fc_text').value;
+    try {
+      await patch(`/api/products/${id}/strategy`, { delivery_type: 'fixed', delivery_content: txt });
+      if (p) { p.delivery_type = 'fixed'; p.delivery_content = txt; p.card_id = 0; p.card_group = ''; }
+      el.dataset.prev = 'fixed'; el.value = 'fixed';
+      if (el.options[el.selectedIndex]) el.options[el.selectedIndex].textContent = '固定：' + (txt || '（空）').replace(/\n/g,' ').slice(0,12);
+      toast('已更新','ok'); closeModal();
+    } catch (e) { toast(e.message, 'err'); }
+  };
+}
+
+// 行内开关：乐观更新，失败回滚，不重绘整页
+async function toggleSw(el, field, id){
+  if (el.dataset.locked === '1') {
+    toast(el.dataset.lockMsg || '该开关由其它设置强制开启，请到对应位置关闭', 'err');
+    return;
+  }
+  const on = el.classList.contains('on') ? 0 : 1;
+  el.classList.toggle('on', !!on); el.classList.add('busy');
+  try {
+    await patch(`/api/products/${id}/strategy`, { [field]: on });
+    const p = (cache.products || []).find(x => x.id === id); if (p) p[field] = on;
+    if (field === 'auto_confirm') syncRowPolicy(id);   // 联动「发货方式」文字与角标，只改这一行
+  } catch (e) {
+    el.classList.toggle('on', !on); toast(e.message, 'err');
+  } finally { el.classList.remove('busy'); }
+}
+
+// 只局部刷新某商品行的「发货方式」显示，不重绘整表、页面不跳
+function syncRowPolicy(id){
+  const tr = document.querySelector(`#productTable tr[data-id="${id}"]`);
+  const p = (cache.products || []).find(x => x.id === id);
+  if (!tr || !p) return;
+  const oc = effectiveOnlyCard(p);
+  const badge = tr.querySelector('.oc-badge');
+  if (badge) badge.innerHTML = oc.on ? ' · <span style="color:var(--amber)">不点平台发货</span>' : '';
+  const td = tr.querySelector('td[data-label="发货方式"]');
+  if (td) td.innerHTML = `<div class="ship-mode">
+    <button class="${oc.on?'on keep':''}" title="仅把卡券发给买家，不去闲鱼点发货；本地订单直接标记已发货" onclick="setShipMode(${id},0)">仅发卡券·不点平台发货</button>
+    <button class="${oc.pointShip?'on':''}" title="发卡券后自动点闲鱼「已发货」，订单变为已发货" onclick="setShipMode(${id},1)">自动点发货</button>
+  </div>`;
+}
+
+// 发货方式：0=仅发卡券·保持待发货；1=发卡券后自动点平台发货
+async function setShipMode(id, val){
+  const p = (cache.products || []).find(x => x.id === id);
+  if (!p) return;
+  try {
+    await patch(`/api/products/${id}/strategy`, { auto_confirm: val });
+    p.auto_confirm = val;
+    syncRowPolicy(id);   // 只改这一行的按钮与角标
+    toast(val ? '已设为「自动点发货」' : '已设为「仅发卡券·不点平台发货」', 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+// 行内延迟
+async function setDelay(id, field, el){
+  const p = (cache.products || []).find(x => x.id === id);
+  let v = Math.max(0, Math.min(3600, parseInt(el.value) || 0));
+  el.value = v;
+  if (!p) return;
+  const body = {}; body[field] = v;
+  try {
+    await patch(`/api/products/${id}/strategy`, body);
+    p[field] = v;
+    if (field === 'delay_min' && int(p.delay_max) && int(p.delay_max) < v) {
+      p.delay_max = v;
+      const row = el.closest('tr');
+      const box = row?.querySelectorAll('.p-delay input');
+      if (box && box[1]) box[1].value = v;
+    }
+  } catch (e) { el.value = int(p[field]); toast(e.message, 'err'); }
+}
+
+let PRODUCT_UI = { kw: '', acc: '', xs: '' };   // 商品页筛选状态，刷新后回填
+function filterProducts(){
+  const acc=PRODUCT_UI.acc||'';
+  const xs=PRODUCT_UI.xs||'';
+  const kw=(PRODUCT_UI.kw||'').toLowerCase().trim();
+  let shown=0;
+  document.querySelectorAll('#productTable tbody tr').forEach(tr=>{
+    const okAcc=!acc||tr.dataset.account===acc;
+    const okXs=!xs||tr.dataset.xystatus===xs;
+    const okKw=!kw||(tr.dataset.search||'').includes(kw);
+    const ok=okAcc&&okXs&&okKw;
+    tr.style.display=ok?'':'none';
+    if(ok) shown++;
+  });
+  const cnt=document.getElementById('productCount');
+  if(cnt){ const total=document.querySelectorAll('#productTable tbody tr').length; cnt.textContent=`显示 ${shown} / ${total} 个商品`; }
+}
+async function fetchProductsModal(){
+  const accounts=await api('/api/accounts');
+  const usable=accounts.filter(a=>a.cookie&&a.cookie.trim());
+  if(!usable.length){ toast('请先在「闲鱼账号」添加有 Cookie 的账号','err'); return go('accounts'); }
+  openModal('从闲鱼账号获取商品', `
+    <div class="form-row"><label>选择闲鱼账号</label><select id="fp_account">
+      ${usable.map(a=>`<option value="${a.id}">${esc(a.alias||a.account)}</option>`).join('')}
+    </select><div class="form-hint">会拉取该账号下所有「在售」商品；已下架商品不会被获取</div></div>
+    <div class="form-row"><label>最多拉取页数</label><input id="fp_pages" type="number" value="10" min="1" max="50"><div class="form-hint">每页20件，一般10页足够；首次同步可加大</div></div>
+  `, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="fpBtn">开始获取</button>`);
+  document.getElementById('fpBtn').onclick=async()=>{
+    const btn=document.getElementById('fpBtn'); btn.disabled=true; btn.textContent='获取中…';
+    try{
+      const r=await post('/api/products/fetch',{account_id:parseInt(fp_account.value),max_pages:parseInt(fp_pages.value)||10});
+      toast(r.msg||'获取完成',r.ok?'ok':'err'); closeModal(); refresh();
+    }catch(e){ toast(e.message,'err'); btn.disabled=false; btn.textContent='开始获取'; }
+  };
+}
+let PLAT_IMGS = [];   // 编辑商品时平台图片（可增删）
+function editProduct(id) {
+  const p = id ? cache.products?.find(x=>x.id===id) : null;
+  const isNew = !id;
+  const isXy = !isNew && p && p.source==='xianyu' && p.item_id;   // 闲鱼平台商品
+  // 闲鱼商品：编辑即直接改平台，保存后自动同步本地镜像。
+  const platNotice = isXy ? `<div style="background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.35);
+      border-radius:8px;padding:10px 12px;margin-bottom:14px;font-size:12px;line-height:1.6">
+      <b style="color:var(--accent,#4c9aff)">这是闲鱼平台的商品</b>：下方「闲鱼商品信息」里的<b>标题 / 价格 / 详情 / 图片 / 运费</b>
+      就是闲鱼上的真实信息，改完点「保存」会<b>直接写回闲鱼平台并自动同步</b>。
+      发货策略（卡券/卡密/延迟/发货方式）在商品列表行内改，不写平台。</div>` : '';
+  const platBlock = isXy ? `
+    <div style="border-top:1px solid var(--line);margin-top:16px;padding-top:14px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap">
+        <div><b>闲鱼商品信息</b><div class="form-hint" id="platAcc">正在读取平台真实信息…</div></div>
+        <button class="btn btn-sm" id="loadPlatBtn" type="button">重新读取平台信息</button>
+      </div>
+      <div id="platArea" class="form-hint">正在从闲鱼平台读取商品信息…</div>
+    </div>` : '';
+  const cards = (cache.cards||[]).filter(c=>(c.type||'code')!=='code' || c.status==='unused');
+  const cardOpts = cards.map(c=>`<option value="${c.id}" ${p?.card_id===c.id?'selected':''}>${esc(c.name||c.group_name)} · ${(CARD_TYPES[c.type||'code']||CARD_TYPES.code).label} #${c.id}</option>`).join('');
+  // 编辑 = 只改商品本身；发货策略都在列表页行内改，避免两处重复
+  const strategyBlock = !isNew ? '' : `
+    <div class="form-row"><label>发货方式</label><select id="f_type" onchange="toggleDelivery()">
+      <option value="code" selected>卡密分组（从分组里取一张未使用卡密）</option>
+      <option value="card">绑定发货内容（卡券：文字+图片，或单张卡密）</option>
+      <option value="fixed">固定内容（下载链接/说明）</option>
+    </select></div>
+    <div class="form-row" id="row_card" style="display:none"><label>选择卡券</label><select id="f_card">
+      <option value="0">未选择</option>${cardOpts}</select></div>
+    <div class="form-row" id="row_group"><label>卡密分组名</label><input id="f_group" list="groupOptionsP" value="${esc(p?.card_group||'')}" placeholder="选已有分组或输入分组名" oninput="showProductGroupTpl()"><datalist id="groupOptionsP">${(cache.cardGroups||[]).map(g=>`<option value="${esc(g.name)}">`).join('')}</datalist>
+      <div class="form-hint" id="p_tpl_hint">自动发货时会从该分组取一张未使用卡密，并带上该分组的发货话术</div></div>
+    <div class="form-row" id="row_content" style="display:none"><label>固定发货内容</label><textarea id="f_content" placeholder="下载链接、使用说明等">${esc(p?.delivery_content||'')}</textarea></div>
+    <div class="grid-2">
+      <div class="form-row"><label>发货延迟下限（秒）</label><input id="f_dmin" type="number" min="0" max="600" value="${p?.delay_min??0}"></div>
+      <div class="form-row"><label>发货延迟上限（秒）</label><input id="f_dmax" type="number" min="0" max="600" value="${p?.delay_max??0}"><div class="form-hint">在区间内随机，模拟人工</div></div>
+    </div>
+    <div class="grid-2">
+      <div class="form-row"><label>① 自动发卡券</label><select id="f_auto"><option value="1" selected>开启</option><option value="0">关闭（转人工）</option></select>
+        <div class="form-hint">买家付款后是否自动把卡券发给买家；关=订单挂起转人工。发完后订单点不点发货，看下面「发货方式」</div></div>
+      <div class="form-row"><label>② 发货方式</label><select id="f_only">
+        <option value="0" selected>仅发卡券·不点平台发货（卡券发给买家后本地订单直接标记已发货，不用去闲鱼点发货）</option>
+        <option value="1">自动点发货（发卡券后自动点闲鱼「已发货」，订单变已发货）</option>
+      </select><div class="form-hint">二选一：决定卡券发出后，是否替你在闲鱼点「已发货」</div></div>
+    </div>`;
+  openModal(isNew?'新增商品':'编辑商品', `
+    ${platNotice}
+    ${isXy?'':`<div class="form-row"><label>商品名称 *</label><input id="f_name" value="${esc(p?.name||'')}"></div>
+    <div class="grid-2">
+      <div class="form-row"><label>价格（元）</label><input id="f_price" type="number" step="0.01" value="${p?.price??0}"></div>
+      <div class="form-row"><label>规格</label><input id="f_spec" value="${esc(p?.spec||'')}" placeholder="如：30天"></div>
+    </div>`}
+    ${strategyBlock}
+    ${!isXy?`<div class="form-row"><label>状态</label><select id="f_status"><option value="on" ${p?.status!=='off'?'selected':''}>在售</option><option value="off" ${p?.status==='off'?'selected':''}>下架</option></select></div>`:''}
+    ${!isNew?`<div class="form-hint">发货内容、自动确认、自动评价、延迟，都可在商品列表里直接改</div>`:''}
+    ${platBlock}
+  `, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="saveBtn">${isXy?'保存到闲鱼并同步':'保存'}</button>`);
+  if (isNew) toggleDelivery();
+  if (isXy) {
+    const lb = document.getElementById('loadPlatBtn');
+    if (lb) lb.onclick = () => loadPlatformDetail(id);
+    loadPlatformDetail(id);   // 打开即自动读取平台真实信息
+  }
+  document.getElementById('saveBtn').onclick = async () => {
+    if (isXy) return submitPlatformEdit(id);
+    const body = { name: f_name.value.trim(), price: parseFloat(f_price.value)||0, spec: f_spec.value.trim(),
+      status: f_status.value };
+    if (isNew) Object.assign(body, {
+      delivery_type: f_type.value, delivery_content: f_content.value, card_group: f_group.value.trim(),
+      card_id: parseInt(f_card.value)||0, auto_ship: parseInt(f_auto.value)||0,
+      auto_confirm: parseInt(f_only.value),
+      delay_min: parseInt(f_dmin.value)||0, delay_max: parseInt(f_dmax.value)||0 });
+    if (!body.name) return toast('请填商品名称', 'err');
+    try {
+      if (isNew) {
+        const r = await post('/api/products', body);
+        cache.products = cache.products || [];
+        cache.products.unshift({ ...body, id: r.id || Date.now(), source: 'manual', xianyu_status: 'onsale',
+          account_id: 0, auto_confirm: body.auto_confirm, auto_rate: 0, image: '', item_id: '' });
+        renderProductTable(cache.products);
+      } else {
+        await put('/api/products/'+id, { ...(cache.products.find(x=>x.id===id)||{}), ...body });
+        Object.assign(cache.products.find(x=>x.id===id) || {}, body);
+        renderProductTable(cache.products);
+      }
+      toast('已保存','ok'); closeModal();
+    } catch(e){ toast(e.message,'err'); }
+  };
+}
+// —— 闲鱼商品信息：打开即拉取平台真实详情；改完「保存」直接写回平台并自动同步 ——
+const PLAT_MAX_IMGS = 9;
+function renderPlatImgs(){
+  const box=document.getElementById('platImgs'); if(!box) return;
+  box.innerHTML = PLAT_IMGS.map((u,i)=>`<div style="position:relative">
+      <img src="${esc(u)}" style="width:62px;height:62px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">
+      <span onclick="PLAT_IMGS.splice(${i},1);renderPlatImgs()" title="移除"
+        style="position:absolute;right:-6px;top:-6px;width:20px;height:20px;line-height:18px;text-align:center;border-radius:50%;background:#e5484d;color:#fff;cursor:pointer;font-size:13px">×</span>
+    </div>`).join('') + `<label title="添加图片" style="width:62px;height:62px;display:flex;align-items:center;justify-content:center;border:1px dashed var(--line);border-radius:8px;cursor:pointer;color:var(--muted);font-size:22px">＋
+      <input type="file" accept="image/*" style="display:none" onchange="pickPlatImg(this)"></label>`;
+}
+async function pickPlatImg(inp){
+  const f=inp.files && inp.files[0]; if(!f) return;
+  if(PLAT_IMGS.length>=PLAT_MAX_IMGS){ toast(`商品图片最多 ${PLAT_MAX_IMGS} 张`,'err'); inp.value=''; return; }
+  const fd=new FormData(); fd.append('file', f);
+  try{
+    toast('上传图片中…');
+    const r=await api('/api/upload',{method:'POST',body:fd});
+    PLAT_IMGS.push(r.url); renderPlatImgs(); toast('图片已就绪，保存后写回闲鱼','ok');
+  }catch(e){ toast(e.message,'err'); }
+  inp.value='';
+}
+async function loadPlatformDetail(id){
+  const area = document.getElementById('platArea');
+  const acc = document.getElementById('platAcc');
+  if(!area) return;
+  area.innerHTML = '正在从闲鱼平台读取…';
+  try{
+    const r = await api('/api/products/'+id+'/platform-detail');
+    if(!r.ok){ area.innerHTML = `<span style="color:var(--red)">${esc(r.error||'读取失败')}</span>`; return; }
+    if(acc && r.account_alias) acc.textContent = `账号 ${esc(r.account_alias)} · 平台真实信息，保存后写回并同步`;
+    const f = r.form||{};
+    window.__platForm = f;
+    PLAT_IMGS = (f.images||[]).slice(0, PLAT_MAX_IMGS);
+    const soldOut = (f.quantity??0) === 0;
+    area.innerHTML = `
+      <div class="grid-2">
+        <div class="form-row"><label>标题</label><input id="pf_title" value="${esc(f.title||'')}"></div>
+        <div class="form-row"><label>售价（元）</label><input id="pf_price" type="number" step="0.01" value="${f.price??0}"></div>
+      </div>
+      <div class="form-row"><label>详情</label><textarea id="pf_desc" rows="4" placeholder="闲鱼商品描述">${esc(f.description||'')}</textarea></div>
+      <div class="grid-2">
+        <div class="form-row"><label>划线价（元，选填）</label><input id="pf_orig" type="number" step="0.01" value="${f.original_price??0}"></div>
+        <div class="form-row"><label>运费（元）</label><input id="pf_post" type="number" step="0.01" value="${f.postage??0}"><div class="form-hint">${esc(f.shipping_label||'')}</div></div>
+      </div>
+      <div class="form-row"><label>商品图片（${PLAT_MAX_IMGS} 张以内，可增删）</label>
+        <div id="platImgs" style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start"></div></div>
+      ${soldOut?`<div style="background:rgba(255,181,71,.12);border:1px solid rgba(255,181,71,.4);border-radius:8px;padding:9px 11px;font-size:11px;line-height:1.6;color:var(--amber);margin:6px 0">
+        <b>该商品在闲鱼已售罄（库存 0）</b>：个人号网页编辑会把售罄商品强制改成在售且无法撤回，已禁止写回保护商品。请到闲鱼 APP 修改，再回来点「重新读取平台信息」。</div>`:''}
+      <div class="form-hint" style="margin-bottom:10px">库存与上下架由闲鱼平台管理，本系统不写回。改完点「保存到闲鱼并同步」，无改动不会提交。</div>`;
+    renderPlatImgs();
+  }catch(e){ area.innerHTML = `<span style="color:var(--red)">${esc(e.message||'网络错误')}</span>`; }
+}
+async function submitPlatformEdit(id){
+  if(!window.__platForm){ toast('平台信息还没读取完成，请稍候','err'); return; }
+  const f = window.__platForm;
+  const changes = {};
+  const title = (document.getElementById('pf_title')?.value||'').trim();
+  const price = parseFloat(document.getElementById('pf_price')?.value||'0')||0;
+  const orig  = parseFloat(document.getElementById('pf_orig')?.value||'0')||0;
+  const desc  = document.getElementById('pf_desc')?.value;
+  const post  = parseFloat(document.getElementById('pf_post')?.value||'0')||0;
+  if(title && title !== (f.title||'')) changes.title = title;
+  if(price && Math.abs(price-(f.price||0))>0.005) changes.price = price;
+  if(orig !== (f.original_price||0)) changes.original_price = orig;
+  if(desc !== undefined && desc !== (f.description||'')) changes.description = desc;
+  if(Math.abs(post-(f.postage||0))>0.005) changes.postage = post;
+  if(JSON.stringify(PLAT_IMGS) !== JSON.stringify(f.images||[])) changes.images = PLAT_IMGS.slice();
+  if(!Object.keys(changes).length){ toast('闲鱼商品信息没有改动，无需写回','ok'); closeModal(); return; }
+  const LABELS={title:'标题',price:'价格',original_price:'划线价',description:'详情',postage:'运费',images:'图片'};
+  const list = Object.keys(changes).map(k=>LABELS[k]||k).join('、');
+  confirmDo(`确定把「${esc(list)}」写回闲鱼平台吗？写回后系统会自动同步商品信息，并请到闲鱼 APP 核对。`, async()=>{
+    try{
+      const r = await post('/api/products/'+id+'/platform-edit', {confirm:true, changes});
+      toast(r.msg||(r.ok?'已写回平台':'写回失败'), r.ok?'ok':'err');
+      if(r.ok && !r.no_change){ closeModal(); refresh(); }
+    }catch(e){ toast(e.message,'err'); }
+  });
+}
+function toggleDelivery(){ const t=document.getElementById('f_type'); if(!t)return;
+  document.getElementById('row_group').style.display = t.value==='code'?'':'none';
+  document.getElementById('row_card').style.display = t.value==='card'?'':'none';
+  document.getElementById('row_content').style.display = t.value==='fixed'?'':'none';
+  showProductGroupTpl(); }
+function showProductGroupTpl(){
+  const el=document.getElementById('p_tpl_hint'); if(!el) return;
+  const gname=(document.getElementById('f_group')?.value||'').trim();
+  const g=(cache.cardGroups||[]).find(x=>x.name===gname);
+  const tpl=((g&&g.text_template)||'').trim();
+  el.innerHTML = gname
+    ? (tpl ? `该分组发货话术：<b style="color:var(--text)">${esc(tpl.replace(/\n/g,' '))}</b>，每条卡密都会带上`
+           : `<span style="color:var(--amber)">该分组还没设置发货话术，可在「卡券管理 → 分组」里添加</span>`)
+    : `自动发货时会从该分组取一张未使用卡密，并带上该分组的发货话术`;
+}
+
+function delProduct(id, btn){
+  confirmDo('确定删除此商品？', async()=>{
+    try{
+      await del('/api/products/'+id);
+      cache.products = (cache.products||[]).filter(x=>x.id!==id);
+      const tr = btn && btn.closest ? btn.closest('tr') : null;
+      if(tr) tr.remove();       // 局部移除，不刷新不跳动
+      const cnt = document.getElementById('productCount');
+      if(cnt) cnt.textContent = `共 ${(cache.products||[]).length} 个商品`;
+      toast('已删除','ok');
+    }catch(e){ toast(e.message,'err'); }
+  });
+}
+
+// ---------- 发货内容：卡密 / 卡券 ----------
+// 卡密：一行一条 + 话术，有数量上限，发一条消耗一条；用「卡密分组」管理
+// 卡券：不再分类型——填文字、可选插图，发送时文字+图一起发；无限复用、无话术
+// 两者共用 cards 表，用 type 区分；卡券页只管卡券，卡密页只管卡密
+const CARD_TYPES = {
+  code:  {label:'卡密', tag:'tag-purple', cap:'有数量上限'},
+  text:  {label:'卡券', tag:'tag-green',  cap:'无上限'},
+  image: {label:'卡券', tag:'tag-green',  cap:'无上限'},
+  rich:  {label:'卡券', tag:'tag-green',  cap:'无上限'},
+};
+const MAX_CARD_IMAGES = 2;
+let CARD_IMGS = [];
+let CARD_SIMPLIFIED = false;   // 卡券页：单一表单（文字+可选图），不出现类型选择
+
+function cardTypeTag(t){ const m=CARD_TYPES[t]||CARD_TYPES.code; return `<span class="tag ${m.tag}">${m.label}</span>`; }
+function cardImgs(c){ try{ const a=JSON.parse(c.images||'[]'); return Array.isArray(a)?a.filter(Boolean).slice(0,MAX_CARD_IMAGES):[]; }catch(e){ return []; } }
+
+const OPEN_GROUPS = new Set((() => {
+  try { return JSON.parse(localStorage.getItem('xy_open_groups') || '[]'); } catch (e) { return []; }
+})());     // 记住哪些分组是展开的，刷新后也不丢
+function saveOpenGroups() {
+  try { localStorage.setItem('xy_open_groups', JSON.stringify([...OPEN_GROUPS])); } catch (e) {}
+}
+
+// 当前在「卡券」还是「卡密」视图：cards=文字+图（无库存），codes=卡密（有库存+话术）
+let CARD_VIEW = 'cards';
+
+async function pageCards() {
+  CARD_VIEW = 'cards';
+  const [list, products] = await Promise.all([api('/api/cards'), api('/api/products')]);
+  cache.cards = list; cache.products = products;
+  document.getElementById('content').innerHTML = `
+    <div class="toolbar">
+      <button class="btn btn-primary" onclick="addCardModal()">＋ 添加卡券</button>
+      <span class="spacer"></span>
+      <button class="btn" onclick="refresh()">🔄 刷新</button>
+    </div>
+    <div class="panel-body" style="font-size:12px;color:var(--muted);padding:9px 14px;background:var(--card2);border-radius:8px;margin-bottom:12px;line-height:1.9">
+      <span class="tag tag-green">卡券</span> 每个卡券就是一个<b>名字 + 一段内容</b>（文字为主，想配图就插图），发送时一起发；内容固定、<b>无限复用</b>，不消耗。
+      点每行的「关联商品」把卡券绑到商品当发货内容。有数量、带话术的 <span class="tag tag-purple">卡密</span> 在左侧「卡密管理」单独维护。
+    </div>
+    <div id="cardList"></div>`;
+  renderCardList();
+}
+
+// 卡券页：不分组，一个平铺列表，每行 = 名字 + 内容 + 已关联商品 + 操作
+function cardBoundProducts(cardId){
+  return (cache.products||[]).filter(p=>p.delivery_type==='card' && p.card_id===cardId);
+}
+function renderCardList(){
+  const wrap = document.getElementById('cardList'); if(!wrap) return;
+  const list = (cache.cards||[]).filter(c=>(c.type||'code')!=='code');
+  if(!list.length){
+    wrap.innerHTML = `<div class="panel"><div class="empty">还没有卡券，点「＋ 添加卡券」开始</div></div>`;
+    return;
+  }
+  wrap.innerHTML = `<div class="card-tiles">${list.map(c=>{
+      const bound = cardBoundProducts(c.id);
+      const on = c.enabled!==0;
+      const desc = bound.length ? ('关联商品：'+bound.map(p=>p.name).join('、')) : '未关联商品';
+      const meta = [
+        on ? '<span class="tag tag-blue">∞ 复用</span>' : '<span class="tag tag-gray">已停用</span>',
+        (c.type==='text' && int(c.use_no_logistics_form)) ? '<span class="tag tag-amber">发货凭证</span>' : '',
+        bound.length ? `<span class="tag tag-green">已绑 ${bound.length} 个商品</span>` : '',
+        c.delay_seconds ? `<span class="tag tag-gray">延时 ${c.delay_seconds}s</span>` : '',
+      ].filter(Boolean).join('');
+      return `<div class="card-tile" data-id="${c.id}" onclick="editCard(${c.id})">
+        <div class="ct-top">
+          <div class="ct-name">${esc(c.name)||'卡券'}<small>#${c.id}</small></div>
+          <span class="sw ${on?'on':''}" title="${on?'点击停用':'点击启用'}" onclick="event.stopPropagation();toggleCardEnabled(${c.id}, this)"></span>
+        </div>
+        <div class="ct-desc">${esc(desc)}</div>
+        <div class="ct-meta">${meta}</div>
+        <div class="ct-ops" onclick="event.stopPropagation()">
+          <button class="btn" onclick="editCard(${c.id})">编辑</button>
+          <button class="btn" onclick="linkCardProduct(${c.id})">关联商品</button>
+          <button class="btn btn-danger" onclick="delCard(${c.id}, this)">删除</button>
+        </div>
+      </div>`;
+    }).join('')}</div>`;
+}
+
+// 卡密独立页：一行一条 + 话术，有数量上限。
+async function pageCodes() {
+  CARD_VIEW = 'codes';
+  const [list, groups] = await Promise.all([api('/api/cards'), api('/api/card_groups')]);
+  cache.cards = list; cache.cardGroups = groups;
+  document.getElementById('content').innerHTML = `
+    <div class="toolbar">
+      <button class="btn btn-primary" onclick="importCardModal()">⬆ 批量导入卡密</button>
+      <button class="btn" onclick="groupModal(0)">＋ 新建卡密分组</button>
+      <span class="spacer"></span><button class="btn" onclick="refresh()">🔄 刷新</button>
+      <button class="btn btn-danger" onclick="clearAllCodes()">🗑 清空全部卡密</button>
+    </div>
+    <div class="panel-body" style="font-size:12px;color:var(--muted);padding:9px 14px;background:var(--card2);border-radius:8px;margin-bottom:12px;line-height:1.9">
+      <span class="tag tag-purple">卡密</span> 一行一条、<b>有数量上限</b>、发一条少一条，可带<b>话术</b>（{card} 替换成卡密）。
+      按分组管理，商品的「发货内容」选对应分组即可自动取卡。
+      无限复用的 <span class="tag tag-green">卡券</span>（文字/图片，可一起发）在左侧「卡券管理」。
+    </div>
+    <div id="groupList"></div>`;
+  renderGroups();
+}
+
+function gkey(name){ return encodeURIComponent(name || '').replace(/'/g, '%27'); }
+// 卡券视图只看非 code（文字+图），卡密视图只看 code；两个管理页彻底分开
+function cardsInGroup(name){
+  return (cache.cards || []).filter(c => c.group_name === name &&
+    (CARD_VIEW === 'codes' ? (c.type||'code') === 'code' : (c.type||'code') !== 'code'));
+}
+// 按视图给出「该视图自己的」分组名，供表单下拉用，避免卡券表单列出卡密分组（反之亦然）。
+// 卡密页额外带上完全空的分组（新建分组还没加卡密的情况）。
+function groupNamesFor(view){
+  const isCode = view === 'codes', names = new Set();
+  (cache.cards||[]).forEach(c=>{
+    const isCodeCard = (c.type||'code')==='code';
+    if (isCode ? isCodeCard : !isCodeCard) names.add(c.group_name);
+  });
+  if (isCode) (cache.cardGroups||[]).forEach(g=>{
+    if(!(cache.cards||[]).some(c=>c.group_name===g.name)) names.add(g.name);  // 空分组归卡密
+  });
+  return [...names].filter(Boolean);
+}
+function groupCounts(all){
+  const code = all.filter(c => (c.type || 'code') === 'code');
+  return {
+    unused: code.filter(c => c.status === 'unused').length,
+    used: code.filter(c => c.status === 'used').length,
+    other: all.filter(c => (c.type || 'code') !== 'code').length,
+  };
+}
+
+// 按分组里「实际装的内容」判断它是卡密分组还是卡券分组，决定该显示哪些按钮。
+// 卡密 = code（有数量 + 话术）；卡券 = text / image / rich（无限复用，无话术）。
+function groupKind(all){
+  const hasCode = all.some(c => (c.type || 'code') === 'code');
+  const hasCard = all.some(c => (c.type || 'code') !== 'code');
+  if (hasCode && hasCard) return {code:1, card:1, label:'卡密 + 卡券', cls:'tag-blue'};
+  if (hasCard)            return {code:0, card:1, label:'卡券',       cls:'tag-green'};
+  if (hasCode)            return {code:1, card:0, label:'卡密',       cls:'tag-purple'};
+  return {code:1, card:0, label:'空卡密分组', cls:'tag-gray'};   // 新建的空分组按卡密分组处理
+}
+
+function groupHeadHtml(g, all, key){
+  const isCode = CARD_VIEW === 'codes';
+  const c = groupCounts(all);
+  // 卡密页也要提示该分组下藏着几条卡券，否则看起来空、删时却报有内容，容易困惑
+  const otherCnt = (cache.cards||[]).filter(x=>x.group_name===g.name && (x.type||'code')!=='code').length;
+  const meta = isCode
+    ? `${c.unused} 条可用 · 已用 ${c.used}` + (otherCnt?` · <span style="color:var(--green)">另有 ${otherCnt} 条卡券</span>`:'')
+    : `${c.other} 张卡券 · 无限复用`;
+  const tpl = isCode
+    ? (g.text_template ? ('话术：' + esc(g.text_template.replace(/\n/g, ' '))) : '未设置话术')
+    : '卡券无话术（内容即发货内容）';
+  const ops = isCode ? [
+      `<button class="btn btn-sm" onclick="importCardModal(decodeURIComponent('${key}'))">＋ 加卡密</button>`,
+      `<button class="btn btn-sm" onclick="groupModal(${g.id}, decodeURIComponent('${key}'))">话术</button>`,
+      `<button class="btn btn-sm btn-danger" onclick="clearGroupCodes(decodeURIComponent('${key}'), this)">清空本组卡密</button>`,
+    ] : [
+      `<button class="btn btn-sm" onclick="addCardModal()">＋ 添加卡券</button>`,
+    ];
+  ops.push(`<button class="btn btn-sm btn-danger" onclick="delGroup(${g.id}, this)">删除</button>`);
+  const tagCls = isCode ? 'tag-purple' : 'tag-green';
+  const tagTxt = isCode ? '卡密' : '卡券';
+  return `<span class="g-caret">▶</span>
+    <span class="g-name">${esc(g.name)}</span>
+    <span class="tag ${tagCls}" style="flex-shrink:0">${tagTxt}</span>
+    <span class="g-meta">${meta}</span>
+    <span class="g-tpl">${esc(tpl)}</span>
+    <span class="g-ops" onclick="event.stopPropagation()">${ops.join('')}</span>`;
+}
+
+function renderGroups(){
+  const wrap = document.getElementById('groupList'); if (!wrap) return;
+  const tf = '';
+  // 同名分组去重（后端已修，这里再兜底）：否则列表里会堆一摞一模一样的分组
+  let groups = [], seen = new Set();
+  for (const g of (cache.cardGroups || [])) {
+    const nm = g.name || '';
+    if (seen.has(nm)) {
+      const i = groups.findIndex(x => (x.name||'') === nm);
+      if (i >= 0 && !(groups[i].text_template||'').trim() && (g.text_template||'').trim()) groups[i] = g;
+      continue;
+    }
+    seen.add(nm); groups.push(g);
+  }
+  // 兜底：有内容但没有分组记录的，也显示出来（只认当前视图的内容）
+  (cache.cards || []).forEach(c => {
+    const rightView = CARD_VIEW === 'codes' ? (c.type||'code') === 'code' : (c.type||'code') !== 'code';
+    if (rightView && !groups.find(g => g.name === c.group_name))
+      groups.push({ id: 0, name: c.group_name, text_template: '', code_unused: 0, code_used: 0, card_total: 0 });
+  });
+  // 卡券、卡密彻底分家：分组按它实际装的内容归属，绝不串到另一个页面。
+  //   卡密页：只显示「有卡密」的分组 + 完全空的分组（方便新建卡密）；只有卡券的分组不出现。
+  //   卡券页：只显示「有卡券」的分组；空分组和只有卡密的分组都不出现。
+  groups = groups.filter(g => {
+    const codeCnt = (cache.cards||[]).filter(c=>c.group_name===g.name && (c.type||'code')==='code').length;
+    const cardCnt = (cache.cards||[]).filter(c=>c.group_name===g.name && (c.type||'code')!=='code').length;
+    if (CARD_VIEW === 'codes') return codeCnt > 0 || (codeCnt === 0 && cardCnt === 0);
+    return cardCnt > 0;
+  });
+  if (!groups.length) {
+    wrap.innerHTML = `<div class="panel"><div class="empty">还没有${CARD_VIEW === 'codes' ? '卡密，点「⬆ 批量导入卡密」' : '卡券，点「＋ 添加卡券」'}开始</div></div>`;
+    return;
+  }
+  wrap.innerHTML = groups.map(g => {
+    const all = cardsInGroup(g.name);
+    const kind = groupKind(all);
+    const list = tf ? all.filter(x => (x.type || 'code') === tf) : all;
+    const key = gkey(g.name);
+    return `<div class="g-group${OPEN_GROUPS.has(key) ? ' open' : ''}" data-group="${key}">
+      <div class="g-head" onclick="toggleGroup(this)">${groupHeadHtml(g, all, key)}</div>
+      <div class="g-body">${groupTable(list, g.name, kind, !!tf)}</div>
+    </div>`;
+  }).join('');
+}
+
+function toggleGroup(head){
+  const block = head.closest('.g-group'); if (!block) return;
+  block.classList.toggle('open');
+  if (block.classList.contains('open')) OPEN_GROUPS.add(block.dataset.group);
+  else OPEN_GROUPS.delete(block.dataset.group);
+  saveOpenGroups();
+}
+
+function groupTable(list, gname, kind, filtered){
+  const isCode = CARD_VIEW === 'codes';
+  if (!list.length){
+    if (filtered && cardsInGroup(gname).length)
+      return `<div class="empty" style="padding:22px">当前类型筛选下没有内容，把顶部「全部类型」清空即可看到全部</div>`;
+    const btn = isCode ? '加卡密' : '添加卡券';
+    return `<div class="empty" style="padding:22px">该分组暂无内容，点右上角「＋ ${btn}」添加</div>`;
+  }
+  return `<table class="rtable"><thead><tr><th>名称</th>${isCode?'<th>类型</th>':''}<th>内容</th><th>${isCode?'库存':'复用'}</th><th>延迟</th><th style="width:${isCode?130:190}px">操作</th></tr></thead><tbody>
+    ${list.map(c => { const t = c.type || 'code'; return `<tr data-id="${c.id}">
+      <td><b>${esc(c.name) || (t === 'code' ? '卡密' : '卡券')}</b><div style="font-size:11px;color:var(--muted)">#${c.id}</div></td>
+      ${isCode?`<td data-label="类型">${cardTypeTag(t)}</td>`:''}
+      <td class="code-cell" data-label="内容">${cardPreview(c)}</td>
+      <td style="font-size:12px" data-label="${isCode?'库存':'复用'}">${t === 'code'
+        ? (c.status === 'unused' ? '<span class="tag tag-green">可用</span>' : '<span class="tag tag-gray">已用</span>')
+        : (c.enabled ? '<span class="tag tag-blue">∞ 复用</span>' : '<span class="tag tag-gray">停用</span>')}</td>
+      <td style="font-size:12px" data-label="延迟">${c.delay_seconds ? c.delay_seconds + ' 秒' : '-'}</td>
+      <td><button class="btn btn-sm" onclick="editCard(${c.id})">编辑</button>${isCode?'':` <button class="btn btn-sm" onclick="linkCardProduct(${c.id})">关联商品</button>`} <button class="btn btn-sm btn-danger" onclick="delCard(${c.id}, this)">删除</button></td>
+    </tr>`; }).join('')}
+    </tbody></table>`;
+}
+
+function refreshGroupMeta(block){
+  // 只局部刷新这一组的头部（徽标/计数/按钮）与空态，不重绘整页、不丢展开状态
+  const name = decodeURIComponent(block.dataset.group);
+  const all = cardsInGroup(name);
+  const g = (cache.cardGroups || []).find(x => x.name === name) || {id:0, name, text_template:''};
+  const head = block.querySelector('.g-head');
+  if (head) head.innerHTML = groupHeadHtml(g, all, block.dataset.group);
+  if (!all.length) {
+    const body = block.querySelector('.g-body');
+    if (body) {
+      const btn = CARD_VIEW === 'codes' ? '加卡密' : '添加卡券';
+      body.innerHTML = `<div class="empty" style="padding:22px">该分组暂无内容，点右上角「＋ ${btn}」添加</div>`;
+    }
+  }
+}
+
+function cardPreview(c){
+  const t=c.type||'code';
+  const imgs=cardImgs(c);
+  const thumbs = imgs.length ? `<div style="display:flex;gap:4px;margin-top:4px">${imgs.map(u=>`<img src="${esc(u)}" style="width:34px;height:34px;object-fit:cover;border-radius:5px;border:1px solid var(--line)" onclick="window.open('${esc(u)}')">`).join('')}</div>` : '';
+  if (t==='code') {
+    const tpl = (c.text_template||'').trim();
+    const tag = tpl ? `<div style="font-size:11px;color:var(--muted);margin-top:3px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">话术：${esc(tpl.replace(/\n/g,' '))}</div>`
+      : `<div style="font-size:11px;color:var(--muted);margin-top:3px">话术：跟随分组</div>`;
+    return `<span class="code-cell">${esc(c.code)||'-'}</span>${tag}`;
+  }
+  const txt = (c.content||'').trim() ? `<div style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px">${esc(c.content)}</div>` : '';
+  return `${txt}${thumbs}` || '<span style="color:var(--muted)">-</span>';
+}
+
+// 卡券图片区（文字/图片共用，插图可选）
+function cardImageRow(){
+  return `<div class="form-row" id="row_image"><label>图片（可选，最多 2 张）</label>
+      <div id="imgPicker" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px"></div>
+      <input type="file" id="imgFile" accept="image/*" style="display:none" onchange="pickCardImg(this)">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-sm" type="button" onclick="document.getElementById('imgFile').click()">＋ 上传图片</button>
+        <input id="imgUrl" placeholder="或粘贴图片链接 http(s)://…" style="flex:1;min-width:160px">
+        <button class="btn btn-sm" type="button" onclick="addCardImgUrl()">添加链接</button>
+      </div>
+      <div class="form-hint">想配图就插图；发货时文字和图片一起发给买家，图片会自动转存到闲鱼 CDN</div>
+    </div>`;
+}
+
+function cardFormBody(c, cardOnly){
+  // ---- 卡券：只有一个名字 + 一段内容（文字为主、图片可选），不分组、不出现类型选择 ----
+  if (cardOnly) {
+    return `
+      <div class="form-row"><label>名称 *</label><input id="c_name" value="${esc(c?.name||'')}" placeholder="如：月卡-标准版">
+        <div class="form-hint">给自己看的备注名，方便在列表和商品里认出来</div></div>
+      <div class="form-row"><label>内容（文字，可插图）*</label>
+        <textarea id="c_content" placeholder="使用说明、下载链接、激活方式等，想配图就在下面加图片">${esc(c?.content||'')}</textarea>
+        <div class="form-hint">同一段话可以发给所有买家，不消耗；文字或图片至少填一项</div>
+      </div>
+      ${cardImageRow()}
+      <div class="form-row" id="row_use_form"><label>发货凭证</label>
+        <label style="display:flex;align-items:flex-start;gap:9px;cursor:pointer;font-weight:400;line-height:1.5">
+          <input type="checkbox" id="c_use_form" ${c?.use_no_logistics_form?'checked':''} style="margin-top:3px;width:16px;height:16px">
+          <span><b>填写到无需邮寄凭证</b><br>
+            <span style="color:var(--muted);font-size:12px">开启后把上面的文字填到闲鱼订单的「发货凭证」里，买家在订单里看到，<b>不再发私聊消息</b>。仅纯文字卡券可用（不要插图），且商品发货方式需选「自动点发货」。</span>
+          </span>
+        </label>
+      </div>
+      <div class="form-row"><label>发货延迟（秒）</label><input id="c_delay" type="number" min="0" max="3600" value="${c?.delay_seconds??0}"><div class="form-hint">在这张卡券基础上再延迟，避免秒发。发货方式（保持待发货 / 自动点发货）在商品管理里设</div></div>
+      <div class="form-row"><label>状态</label><select id="c_enabled"><option value="1" ${c?.enabled!==0?'selected':''}>启用</option><option value="0" ${c?.enabled===0?'selected':''}>停用</option></select></div>`;
+  }
+  const groups = groupNamesFor('codes').map(n=>`<option value="${esc(n)}">`).join('');
+  // ---- 卡密：一行一条 + 话术，有数量上限 ----
+  return `
+    <div class="grid-2">
+      <div class="form-row"><label>名称</label><input id="c_name" value="${esc(c?.name||'')}" placeholder="如：月卡-标准版"></div>
+      <div class="form-row"><label id="c_group_label">卡密分组 *</label><input id="c_group" list="groupOptions" value="${esc(c?.group_name||'')}" placeholder="选已有分组或输入新分组名" onchange="syncGroupTplHint()" oninput="syncGroupTplHint()"><datalist id="groupOptions">${groups}</datalist>
+        <div class="form-hint" id="groupHint">一组卡密对应一套话术；商品按分组名取卡密</div></div>
+    </div>
+    <div class="form-row" id="row_code"><label>卡密内容 *</label>
+      <textarea id="c_code" placeholder="一行一条，例如：&#10;VIP-2024-0001&#10;VIP-2024-0002">${esc(c?.code||'')}</textarea>
+      <div class="form-hint">全文本，发一条消耗一条；库存为 0 时该商品改为挂起待处理</div>
+    </div>
+    <div class="form-row" id="row_tpl"><label>发货文字（每条卡密都会带上）</label>
+      <textarea id="c_tpl" placeholder="例如：您的卡密是 {card}&#10;激活遇到问题随时联系我～">${esc(c?.text_template||'')}</textarea>
+      <div class="form-hint" id="tplHint">留空则使用分组话术；{card} 会替换成实际卡密，不写占位符则自动「话术 + 空行 + 卡密」</div>
+    </div>
+    <div class="form-row"><label>发货延迟（秒）</label><input id="c_delay" type="number" min="0" max="3600" value="${c?.delay_seconds??0}"><div class="form-hint">在这张卡券基础上再延迟，避免秒发。发货方式（保持待发货 / 自动点发货）在商品管理里设</div></div>
+    <div class="form-row"><label>状态</label><select id="c_enabled"><option value="1" ${c?.enabled!==0?'selected':''}>启用</option><option value="0" ${c?.enabled===0?'selected':''}>停用</option></select></div>`;
+}
+
+function syncGroupTplHint(){
+  const el=document.getElementById('tplHint'); if(!el) return;
+  const gname=(document.getElementById('c_group')?.value||'').trim();
+  const g=(cache.cardGroups||[]).find(x=>x.name===gname);
+  const tpl=((g&&g.text_template)||'').trim();
+  el.innerHTML = tpl
+    ? `留空则使用分组话术：<b style="color:var(--text)">${esc(tpl.replace(/\n/g,' '))}</b>；{card} 会替换成实际卡密`
+    : `该分组还没有话术，填写后将用于这组卡密的每一次发货；{card} 会替换成实际卡密`;
+}
+
+function renderCardImgs(){
+  const box=document.getElementById('imgPicker'); if(!box) return;
+  box.innerHTML = CARD_IMGS.map((u,i)=>`<div style="position:relative">
+      <img src="${esc(u)}" style="width:86px;height:86px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:zoom-in" onclick="window.open('${esc(u)}')">
+      <span onclick="CARD_IMGS.splice(${i},1);renderCardImgs()" title="移除"
+        style="position:absolute;right:-6px;top:-6px;width:20px;height:20px;line-height:18px;text-align:center;border-radius:50%;background:#e5484d;color:#fff;cursor:pointer;font-size:13px">×</span>
+    </div>`).join('') + (CARD_IMGS.length?`<div style="align-self:center;font-size:12px;color:var(--muted)">${CARD_IMGS.length}/${MAX_CARD_IMAGES} 张</div>`:'');
+}
+
+async function pickCardImg(inp){
+  const f=inp.files && inp.files[0]; if(!f) return;
+  if(CARD_IMGS.length>=MAX_CARD_IMAGES){ toast(`最多 ${MAX_CARD_IMAGES} 张图片`,'err'); inp.value=''; return; }
+  const fd=new FormData(); fd.append('file', f);
+  try{
+    toast('上传中…');
+    const r=await api('/api/upload',{method:'POST',body:fd});
+    CARD_IMGS.push(r.url); renderCardImgs(); toast('已上传','ok');
+  }catch(e){ toast(e.message,'err'); }
+  inp.value='';
+}
+
+function addCardImgUrl(){
+  const el=document.getElementById('imgUrl'); const u=(el.value||'').trim();
+  if(!u) return;
+  if(CARD_IMGS.length>=MAX_CARD_IMAGES) return toast(`最多 ${MAX_CARD_IMAGES} 张图片`,'err');
+  if(!/^https?:\/\//.test(u) && !u.startsWith('/static/')) return toast('请填 http(s) 开头的图片链接','err');
+  CARD_IMGS.push(u); el.value=''; renderCardImgs();
+}
+
+// 卡券类型由内容自动判定：文字+图=rich，纯文字=text，纯图=image；卡密固定 code
+function currentCardType(){
+  if(!CARD_SIMPLIFIED) return 'code';
+  const hasText = !!(document.getElementById('c_content')?.value||'').trim();
+  const hasImg  = CARD_IMGS.length > 0;
+  return (hasText && hasImg) ? 'rich' : (hasImg ? 'image' : 'text');
+}
+
+function collectCard(t){
+  if (CARD_SIMPLIFIED) {
+    const useForm = (t==='text') && !!document.getElementById('c_use_form')?.checked;
+    return {
+      type: t,
+      code: '',
+      content: (document.getElementById('c_content')?.value||'').trim(),
+      images: CARD_IMGS.slice(0,MAX_CARD_IMAGES),
+      text_template: '',
+      use_no_logistics_form: useForm ? 1 : 0,
+    };
+  }
+  return {
+    type: 'code',
+    code: document.getElementById('c_code').value,
+    content: '',
+    images: [],
+    text_template: (document.getElementById('c_tpl')?.value||'').trim(),
+  };
+}
+
+function validateCard(t){
+  if (CARD_SIMPLIFIED) {
+    const name = (document.getElementById('c_name')?.value||'').trim();
+    const txt = (document.getElementById('c_content')?.value||'').trim();
+    if(!name) { toast('请填写卡券名称','err'); return false; }
+    if(!txt && !CARD_IMGS.length) { toast('文字或图片至少填一项','err'); return false; }
+    return true;
+  }
+  if(!document.getElementById('c_code').value.trim()) { toast('请填写卡密内容','err'); return false; }
+  if(!document.getElementById('c_group').value.trim()) {
+    toast('请填写卡密分组','err'); return false;
+  }
+  return true;
+}
+
+function bindCardSave(id){
+  document.getElementById('saveBtn').onclick = async()=>{
+    const t=currentCardType();
+    if(!validateCard(t)) return;
+    const extra=collectCard(t);
+    const name = document.getElementById('c_name').value.trim();
+    // 卡券不分组：内部 group_name 用名字占位（后端表结构需要，界面不体现）；卡密用真实分组
+    const groupName = CARD_SIMPLIFIED ? name : document.getElementById('c_group').value.trim();
+    const body={name:name, group_name:groupName,
+      delay_seconds:parseInt(document.getElementById('c_delay').value)||0,
+      enabled:parseInt(document.getElementById('c_enabled').value), ...extra};
+    try{
+      if(id){ await put('/api/cards/'+id, body); toast('已保存','ok'); }
+      else { const r = await post('/api/cards', body);
+        toast(t==='code' && r.added>1 ? `已新增 ${r.added} 条卡密` : '已保存','ok'); }
+      if(!CARD_SIMPLIFIED){ OPEN_GROUPS.add(gkey(body.group_name)); saveOpenGroups(); }
+      closeModal(); reloadCards();
+    }catch(e){ toast(e.message,'err'); }
+  };
+}
+
+function addCardModal(){
+  CARD_IMGS = [];
+  CARD_SIMPLIFIED = true;
+  openModal('添加卡券', cardFormBody(null, true),
+    `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="saveBtn">保存</button>`);
+  renderCardImgs(); bindCardSave(0);
+}
+
+// 卡券 → 关联商品：把这张卡券设为这些商品的「发货内容」，保存后右侧商品表同步生效
+async function linkCardProduct(cardId){
+  const card = (cache.cards||[]).find(x=>x.id===cardId);
+  const products = await api('/api/products');
+  const label = (CARD_TYPES[card?.type||'']||{}).label || '卡券';
+  const bound = pid => products.some(p => p.id===pid && p.delivery_type==='card' && p.card_id===cardId);
+  openModal(`关联商品 · ${label}${card?.name?('（'+esc(card.name)+'）'):''}`, `
+    <div class="panel-body" style="font-size:12px;color:var(--muted);margin:-4px 0 12px;padding:9px 12px;background:var(--card2);border-radius:8px;line-height:1.7">
+      勾选后，这些商品自动发货时会发送这张卡券（文字和图片一起发）。可多选，取消勾选即解除绑定。<br>
+      同一张卡券可以绑多个商品；商品的「发货内容」也能在商品管理里改。
+    </div>
+    <div style="max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:8px">
+      ${products.length ? products.map(p=>`<label style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer">
+        <input type="checkbox" class="lp-chk" value="${p.id}" ${bound(p.id)?'checked':''}>
+        <span style="flex:1">${esc(p.name)}${p.item_id?` <span style="font-size:11px;color:var(--muted)">ID ${esc(p.item_id)}</span>`:''}</span>
+        <span style="font-size:11px;color:var(--muted)">${money(p.price)}</span>
+      </label>`).join('') : '<div class="empty" style="padding:20px">还没有商品，请先到「商品管理」添加或从闲鱼同步</div>'}
+    </div>`,
+    `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="lpSave">保存关联</button>`);
+  document.getElementById('lpSave').onclick = async()=>{
+    const sel = [...document.querySelectorAll('.lp-chk:checked')].map(x=>parseInt(x.value));
+    try{
+      for (const p of products){
+        const isSel = sel.includes(p.id);
+        const isBound = p.delivery_type==='card' && p.card_id===cardId;
+        if (isSel && !isBound) await patch('/api/products/'+p.id+'/strategy', {delivery_type:'card', card_id:cardId});
+        else if (!isSel && isBound) await patch('/api/products/'+p.id+'/strategy', {delivery_type:'code', card_id:0, card_group:''});
+      }
+      // 同步本地缓存
+      products.forEach(p=>{
+        const cp=(cache.products||[]).find(x=>x.id===p.id); if(!cp) return;
+        if (sel.includes(p.id)){ cp.delivery_type='card'; cp.card_id=cardId; cp.card_group=''; }
+        else if (p.delivery_type==='card' && p.card_id===cardId){ cp.delivery_type='code'; cp.card_id=0; }
+      });
+      toast(`已关联 ${sel.length} 个商品`,'ok'); closeModal();
+      if (CARD_VIEW === 'cards') renderCardList();   // 刷新「关联商品」列
+    }catch(e){ toast(e.message,'err'); }
+  };
+}
+
+// ---------- 刷新卡片：卡券走平铺列表，卡密走分组列表 ----------
+async function reloadCards(){
+  if (CARD_VIEW === 'cards') {
+    const [list, products] = await Promise.all([api('/api/cards'), api('/api/products')]);
+    cache.cards = list; cache.products = products;
+    renderCardList();
+  } else {
+    const [list, groups] = await Promise.all([api('/api/cards'), api('/api/card_groups')]);
+    cache.cards = list; cache.cardGroups = groups;
+    renderGroups();
+  }
+}
+
+function groupModal(gid, presetName){
+  const g = (cache.cardGroups||[]).find(x=>gid && x.id===gid) || null;
+  const name = g?.name || presetName || '';
+  const tpl = g?.text_template || '';
+  const groups = (cache.cardGroups||[]).map(x=>`<option value="${esc(x.name)}">`).join('');
+  openModal((gid||presetName)?'编辑分组':'新建分组', `
+    <div class="form-row"><label>分组名称 *</label>
+      <input id="g_name" list="groupOptions2" value="${esc(name)}" placeholder="如：视频会员月卡">
+      <datalist id="groupOptions2">${groups}</datalist>
+      <div class="form-hint">不同卡密放不同分组；商品的「卡密分组名」要和这里一致</div></div>
+    <div class="form-row"><label>发货文字（话术）</label>
+      <textarea id="g_tpl" oninput="renderGroupPreview()" placeholder="例如：&#10;您的卡密是 {card}&#10;激活遇到问题随时联系我～" style="min-height:120px">${esc(tpl)}</textarea>
+      <div class="form-hint">这组卡密每发一条都会带上这段话；{card} 替换成实际卡密，不写占位符则自动「话术 + 空行 + 卡密」；留空则只发卡密</div></div>
+    <div class="form-row"><label>效果预览</label>
+      <pre id="g_preview" style="background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:12px;font-size:13px;white-space:pre-wrap;word-break:break-word;margin:0"></pre></div>
+    <div class="form-row"><label>备注</label><input id="g_remark" value="${esc(g?.remark||'')}" placeholder="可选，方便自己区分"></div>
+  `, `<button class="btn" onclick="closeModal()">取消</button>
+      ${gid?`<button class="btn btn-danger" onclick="delGroup(${gid})">删除分组</button>`:''}
+      <button class="btn btn-primary" id="saveBtn">保存</button>`);
+  renderGroupPreview();
+  document.getElementById('saveBtn').onclick = async()=>{
+    const body={name:(document.getElementById('g_name').value||'').trim(),
+      text_template:(document.getElementById('g_tpl').value||'').trim(),
+      remark:(document.getElementById('g_remark').value||'').trim()};
+    if(!body.name) return toast('请填写分组名','err');
+    try{
+      if(gid) await put('/api/card_groups/'+gid, body);
+      else await post('/api/card_groups', body);
+      OPEN_GROUPS.add(gkey(body.name)); saveOpenGroups();
+      toast('已保存','ok'); closeModal(); reloadCards();
+    }catch(e){ toast(e.message,'err'); }
+  };
+}
+
+function renderGroupPreview(){
+  const el=document.getElementById('g_preview'); if(!el) return;
+  const tpl=(document.getElementById('g_tpl')?.value||'').trim();
+  const demo='VIP-2024-0001';
+  let out;
+  if(!tpl) out=demo;
+  else if(/\{(card|code|卡密|卡号|券码|内容)\}/i.test(tpl)) out=tpl.replace(/\{(card|code|卡密|卡号|券码|内容)\}/gi, demo);
+  else out=tpl+'\n\n'+demo;
+  el.textContent = out;
+}
+
+function delGroup(gid, el){
+  const block = (el && el.closest) ? el.closest('.g-group') : null;
+  const g = (cache.cardGroups||[]).find(x=>x.id===gid);
+  const gname = g?.name || '';
+  // 该分组下所有内容（卡密+卡券），按名字统计——删除时后端也是按名字
+  const inGroup = (cache.cards||[]).filter(x=>x.group_name===gname);
+  const codeN = inGroup.filter(x=>(x.type||'code')==='code').length;
+  const cardN = inGroup.length - codeN;
+  const parts = [];
+  if(codeN) parts.push(`卡密 ${codeN} 条`);
+  if(cardN) parts.push(`卡券 ${cardN} 条`);
+  const detail = parts.length ? `该分组下还有 <b style="color:var(--text)">${parts.join('、')}</b>。<br>` : '';
+
+  openModal('删除分组 · 第 1 步 / 共 2 步',
+    `<div style="line-height:1.8">确定删除分组「${esc(gname)}」？<br>${detail}
+     ${parts.length?'勾选下面选项可连同内容一起删干净；不勾则需先删完内容才能删分组。':'该分组为空，可直接删除。'}
+     ${parts.length?`<label style="display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px;background:var(--card2);border:1px solid var(--line);border-radius:8px;cursor:pointer">
+       <input type="checkbox" id="delGroupForce" checked style="width:auto">
+       <span>连同该分组下全部内容（卡密/卡券）一起删除</span></label>`:''}</div>`,
+    `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="dgStep1">下一步</button>`);
+  document.getElementById('dgStep1').onclick = () => {
+    const force = parts.length ? (document.getElementById('delGroupForce')?.checked ? 1 : 0) : 0;
+    openModal('⚠️ 再次确认 · 第 2 步 / 共 2 步',
+      `<div style="background:rgba(229,72,77,.12);border:1px solid var(--red);border-radius:8px;padding:14px;line-height:1.75">
+         <b style="color:var(--red);font-size:14px">删除分组不可恢复，请再确认一次</b>
+         <div style="margin-top:8px;color:var(--muted);font-size:12px">
+           分组「${esc(gname)}」${parts.length?`，${force?'连同全部内容一起删除':'仅删除分组（内容需另删）'}`:''}</div>
+       </div>`,
+      `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-danger" id="dgStep2">确认删除</button>`);
+    document.getElementById('dgStep2').onclick = async () => {
+      closeModal();
+      try{
+        await del('/api/card_groups/'+gid+(force?'?force=1':''));
+        cache.cardGroups = (cache.cardGroups||[]).filter(g=>g.id!==gid);
+        if(force) cache.cards = (cache.cards||[]).filter(x=>!(x.group_name===gname));
+        if(block) block.remove();          // 局部移除，不重绘整页
+        else renderGroups();
+        toast('已删除分组','ok');
+      }catch(e){ toast(e.message,'err'); }
+    };
+  };
+}
+
+function editCard(id){
+  const c=cache.cards?.find(x=>x.id===id); if(!c) return;
+  CARD_IMGS = cardImgs(c);
+  const isCard = (c.type||'code') !== 'code';
+  CARD_SIMPLIFIED = isCard;
+  openModal(isCard?'编辑卡券':'编辑卡密', cardFormBody(c, isCard),
+    `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="saveBtn">保存</button>`);
+  renderCardImgs(); bindCardSave(id);
+}
+
+function importCardModal(preset){
+  const groups = groupNamesFor('codes').map(g=>`<option value="${esc(g)}">`).join('');
+  openModal('批量导入卡密', `
+    <div class="form-row"><label>分组名称 *</label><input id="f_group" list="groupOptions3" value="${esc(preset||'')}" placeholder="如：vip（与商品里的分组名一致）" onchange="syncImportTplHint()" oninput="syncImportTplHint()"><datalist id="groupOptions3">${groups}</datalist>
+      <div class="form-hint">不同卡密放不同分组，一组对应一套发货话术</div></div>
+    <div class="form-row"><label>卡密列表 *</label><textarea id="f_codes" placeholder="每行一张卡密，例如：&#10;VIP-2024-0001&#10;VIP-2024-0002&#10;也支持 卡密,备注 格式（取逗号前为卡密）" style="min-height:150px"></textarea>
+      <div class="form-hint">卡密是全文本、有数量上限的一类，每行一条，发一条消耗一条，每一条都会带上下面的话术</div></div>
+    <div class="form-row"><label>发货文字（本批卡密都会带上）</label>
+      <textarea id="f_tpl" placeholder="例如：您的卡密是 {card}，请妥善保存～" style="min-height:90px"></textarea>
+      <div class="form-hint" id="f_tpl_hint">留空则使用该分组已有话术；{card} 会替换成每条实际卡密</div></div>
+    <div class="form-row"><label>发货延迟（秒）</label><input id="f_delay" type="number" min="0" max="3600" value="0"><div class="form-hint">发货方式（保持待发货 / 自动点发货）在商品管理里设</div></div>
+    <div class="form-hint">重复卡密会自动跳过（幂等），不会重复导入。</div>
+  `, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="saveBtn">导入</button>`);
+  syncImportTplHint();
+  document.getElementById('saveBtn').onclick = async()=>{
+    if(!f_group.value.trim()||!f_codes.value.trim()) return toast('请填分组和卡密','err');
+    try{ const r=await post('/api/cards/import',{group_name:f_group.value.trim(),codes:f_codes.value,
+        text_template:(document.getElementById('f_tpl').value||'').trim(),
+        delay_seconds:parseInt(f_delay.value)||0});
+      OPEN_GROUPS.add(gkey(f_group.value.trim())); saveOpenGroups();
+      toast(`导入成功：新增 ${r.added}，跳过 ${r.skipped}`,'ok'); closeModal(); reloadCards(); }catch(e){toast(e.message,'err');}
+  };
+}
+
+function syncImportTplHint(){
+  const el=document.getElementById('f_tpl_hint'); if(!el) return;
+  const gname=(document.getElementById('f_group')?.value||'').trim();
+  const g=(cache.cardGroups||[]).find(x=>x.name===gname);
+  const tpl=((g&&g.text_template)||'').trim();
+  el.innerHTML = tpl
+    ? `留空则使用该分组已有话术：<b style="color:var(--text)">${esc(tpl.replace(/\n/g,' '))}</b>；填写则只作用于本批卡密`
+    : `该分组还没有话术，建议在这里填写；{card} 会替换成每条实际卡密`;
+}
+
+// 卡券右上角启用开关：对齐 GH 的 toggleEnabled，复用 PUT 接口只改 enabled
+async function toggleCardEnabled(id, el){
+  const c = (cache.cards||[]).find(x=>x.id===id); if(!c) return;
+  const next = c.enabled!==0 ? 0 : 1;
+  el.classList.add('busy');
+  try{
+    await put('/api/cards/'+id, {
+      name: c.name||'', group_name: c.group_name||c.name||'',
+      type: (c.type||'text'), code: c.code||'', content: c.content||'',
+      images: cardImgs(c), text_template: c.text_template||'',
+      delay_seconds: c.delay_seconds||0, only_card: c.only_card||0,
+      item_id: c.item_id||'', enabled: next,
+    });
+    c.enabled = next;
+    if (CARD_VIEW === 'cards') renderCardList();
+    toast(next?'已启用':'已停用','ok');
+  }catch(e){ el.classList.remove('busy'); toast(e.message,'err'); }
+}
+
+function delCard(id, btn){
+  const c = (cache.cards||[]).find(x=>x.id===id);
+  const isCode = c && (c.type||'code')==='code';
+  const label = isCode ? `这条卡密「${esc(c.code||'')}」` : '这张卡券';
+  confirmDo(`确定删除${label}？删除后不可恢复。`, async()=>{
+    try{
+      await del('/api/cards/'+id);
+      cache.cards = (cache.cards||[]).filter(x=>x.id!==id);
+      if (CARD_VIEW === 'cards') {
+        renderCardList();                       // 平铺列表：重绘（含删空后的空态）
+      } else {
+        const tr = btn && btn.closest ? btn.closest('tr') : null;
+        if(tr) tr.remove();                     // 卡密分组：只移除这一行，页面不跳
+        const block = btn && btn.closest ? btn.closest('.g-group') : null;
+        if(block) refreshGroupMeta(block);
+      }
+      toast('已删除','ok');
+    }catch(e){ toast(e.message,'err'); }
+  });
+}
+
+// 一键清空全部卡密（只删卡密，不碰卡券；分组保留、已发订单不受影响）
+function clearAllCodes(){
+  const n = (cache.cards||[]).filter(c=>(c.type||'code')==='code').length;
+  if(!n) return toast('当前没有可清空的卡密','err');
+  confirmDo(`确定清空全部 ${n} 条卡密？此操作不可恢复。\n卡券、分组、已发订单都不受影响。`, async()=>{
+    try{
+      const r = await del('/api/cards');
+      cache.cards = (cache.cards||[]).filter(c=>(c.type||'code')!=='code');
+      renderGroups();
+      toast(`已清空 ${r.deleted??n} 条卡密`,'ok');
+    }catch(e){ toast(e.message,'err'); }
+  });
+}
+
+// 清空某个分组下的卡密（分组本身保留）
+function clearGroupCodes(groupName, btn){
+  confirmDo(`确定清空分组「${groupName}」下的全部卡密？分组本身会保留。`, async()=>{
+    try{
+      const r = await del('/api/cards?group='+encodeURIComponent(groupName));
+      cache.cards = (cache.cards||[]).filter(c=>
+        !((c.type||'code')==='code' && c.group_name===groupName));
+      renderGroups();
+      toast(`已清空 ${r.deleted??0} 条卡密`,'ok');
+    }catch(e){ toast(e.message,'err'); }
+  });
+}
+
+// ---------- 关键词 ----------
+async function pageKeywords() {
+  const list = await api('/api/keywords');
+  document.getElementById('content').innerHTML = `
+    <div class="toolbar"><button class="btn btn-primary" onclick="editKeyword()">＋ 新增关键词</button><span class="spacer"></span><span style="color:var(--muted);font-size:12px">按优先级从高到低匹配，命中即回复</span></div>
+    <div class="panel"><div class="panel-body" style="padding:0">
+      ${list.length ? `<table><thead><tr><th>优先级</th><th>关键词</th><th>匹配方式</th><th>自动回复内容</th><th>状态</th><th>操作</th></tr></thead><tbody>
+      ${list.map(k=>`<tr><td>${k.priority}</td><td><b>${esc(k.keyword)}</b></td>
+        <td>${k.match_type==='exact'?'<span class="tag tag-gray">精确</span>':'<span class="tag tag-blue">包含</span>'}</td>
+        <td style="max-width:300px">${esc(k.reply)}</td>
+        <td>${k.status==='on'?'<span class="tag tag-green">启用</span>':'<span class="tag tag-gray">停用</span>'}</td>
+        <td><button class="btn btn-sm" onclick="editKeyword(${k.id})">编辑</button> <button class="btn btn-sm btn-danger" onclick="delKeyword(${k.id})">删除</button></td></tr>`).join('')}
+      </tbody></table>` : '<div class="empty">暂无关键词规则</div>'}
+    </div></div>`;
+  cache.keywords = list;
+}
+function editKeyword(id) {
+  const k = id ? cache.keywords?.find(x=>x.id===id) : null;
+  openModal(id?'编辑关键词':'新增关键词', `
+    <div class="form-row"><label>关键词 *</label><input id="f_kw" value="${esc(k?.keyword||'')}" placeholder="如：在吗"></div>
+    <div class="form-row"><label>自动回复内容 *</label><textarea id="f_reply" placeholder="买家发来该关键词时回复的内容">${esc(k?.reply||'')}</textarea></div>
+    <div class="grid-2">
+      <div class="form-row"><label>匹配方式</label><select id="f_match"><option value="contains" ${k?.match_type!=='exact'?'selected':''}>包含（消息里含该词）</option><option value="exact" ${k?.match_type==='exact'?'selected':''}>精确（消息完全等于）</option></select></div>
+      <div class="form-row"><label>优先级</label><input id="f_pri" type="number" value="${k?.priority??0}"><div class="form-hint">数字越大越优先</div></div>
+    </div>
+    <div class="form-row"><label>状态</label><select id="f_status"><option value="on" ${k?.status!=='off'?'selected':''}>启用</option><option value="off" ${k?.status==='off'?'selected':''}>停用</option></select></div>
+  `, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="saveBtn">保存</button>`);
+  document.getElementById('saveBtn').onclick = async()=>{
+    const body={keyword:f_kw.value.trim(),reply:f_reply.value.trim(),match_type:f_match.value,priority:parseInt(f_pri.value)||0,status:f_status.value};
+    if(!body.keyword||!body.reply) return toast('请填关键词和回复','err');
+    try{ id?await put('/api/keywords/'+id,body):await post('/api/keywords',body); toast('已保存','ok'); closeModal(); refresh(); }catch(e){toast(e.message,'err');}
+  };
+}
+async function delKeyword(id){ confirmDo('确定删除此规则？',async()=>{ await del('/api/keywords/'+id); toast('已删除','ok'); refresh(); }); }
+
+// ---------- 订单 ----------
+let ORDER_UI = { kw: '', status: '', acc: '' };   // 订单页筛选状态，刷新后回填
+async function pageOrders() {
+  const [list, accounts] = await Promise.all([api('/api/orders'), api('/api/accounts')]);
+  cache.orders = list; cache.accounts = accounts;
+  const shipped=list.filter(o=>o.status==='shipped').length, waiting=list.filter(o=>o.status==='card_sent').length;
+  document.getElementById('content').innerHTML = `
+    <div class="toolbar">
+      <button class="btn btn-primary" onclick="syncOrdersModal()">⬇ 同步闲鱼订单</button>
+      <input class="search" id="orderKw" placeholder="搜订单号 / 买家 / 商品" value="${esc(ORDER_UI.kw)}" oninput="ORDER_UI.kw=this.value;filterOrders()" style="width:200px">
+      <select class="search" id="filterOrderAccount" onchange="ORDER_UI.acc=this.value;filterOrders()" style="width:150px">
+        <option value="">所有店铺</option>${accounts.map(a=>`<option value="${a.id}" ${String(ORDER_UI.acc)===String(a.id)?'selected':''}>${esc(a.alias||a.account)}</option>`).join('')}
+      </select>
+      <select class="search" id="filterOrderStatus" onchange="ORDER_UI.status=this.value;filterOrders()" style="width:140px">
+        <option value="">所有状态</option>
+        <option value="pending" ${ORDER_UI.status==='pending'?'selected':''}>待发货</option>
+        <option value="card_sent" ${ORDER_UI.status==='card_sent'?'selected':''}>已发卡券·待发货</option>
+        <option value="shipped" ${ORDER_UI.status==='shipped'?'selected':''}>已发货</option>
+        <option value="refunding" ${ORDER_UI.status==='refunding'?'selected':''}>退款中</option>
+        <option value="refunded" ${ORDER_UI.status==='refunded'?'selected':''}>已退款</option>
+        <option value="cancelled" ${ORDER_UI.status==='cancelled'?'selected':''}>已关闭</option>
+      </select>
+      <span style="color:var(--muted);font-size:12px" id="orderCount">共 ${list.length} 单 · 已发货 ${shipped} · 已发卡券待发货 ${waiting}</span>
+      <span class="spacer"></span><button class="btn" onclick="refresh()">🔄 刷新</button>
+    </div>
+    <div class="panel-body" style="font-size:12px;color:var(--muted);padding:8px 14px;background:var(--card2);border-radius:8px;margin-bottom:12px">
+      「仅发卡券」的商品：点「手动发货」把卡券发给买家后，订单<b>直接标记为已发货</b>，<b>不去闲鱼点发货</b>（平台仍是待发货）。如果你想让闲鱼平台那笔订单也变成「已发货」，点该行的<b style="color:var(--blue)">「改变订单状态」</b>按钮，系统会真正去闲鱼平台点发货。发货方式选「自动点发货」的，系统发完卡券会自动点闲鱼「已发货」，无需再点。<b style="color:var(--red)">若显示「发送失败」，内容已保留，点「补发」重发即可</b>（不会重复取卡密）。
+    </div>
+    <div class="panel"><div class="panel-body" style="padding:0">
+      ${list.length ? `<table><thead><tr><th>订单号</th><th>买家</th><th>商品</th><th>金额</th><th>数量</th><th>来源</th><th>状态</th><th>发货内容</th><th>时间</th><th>操作</th></tr></thead><tbody>
+      ${list.map(o=>`<tr data-account="${int(o.account_id)||0}" data-status="${esc(o.status)}" data-search="${esc((o.order_no||'')+' '+(o.buyer||'')+' '+(o.product_name||'')+' '+(o.trade_id||'')).toLowerCase()}"><td class="code-cell"><b>${esc(o.order_no)}</b>${o.trade_id&&o.trade_id!==o.order_no?`<div class="sub" style="font-size:11px;color:var(--muted)">平台 ${esc(o.trade_id)}</div>`:''}${/^(SIM|TEST|XY)/i.test(o.order_no||'')?`<div class="sub" style="font-size:11px;color:var(--amber)">非真实订单号</div>`:''}</td>
+        <td>${esc(o.buyer)}</td><td>${esc(o.product_name)}</td><td>${money(o.price)}</td>
+        <td>${int(o.quantity)>1?`<span class="tag tag-purple">×${int(o.quantity)}</span>`:'1'}</td>
+        <td>${o.source==='xianyu'?'<span class="tag tag-blue">闲鱼真实</span>':esc(o.source)}</td>
+        <td>${statusTag(o.status)}${(o.status==='card_sent'&&(o.ship_mode==='card_only'||o.ship_mode==='manual'))?'<div class="sub" style="font-size:11px;color:var(--muted)">未点平台发货</div>':''}
+          ${o.delivery_fail?`<div class="sub" style="font-size:11px;color:var(--red)" title="${esc(o.delivery_fail)}">${esc(o.delivery_fail).slice(0,18)}…</div>`:''}</td>
+        <td class="code-cell" style="white-space:pre-wrap;max-width:280px">${esc((o.delivery_content||'').replace(/\n\n——————\n\n/g,'\n────\n'))||'-'}${int(o.quantity)>1&&o.delivery_content&&o.delivery_content.includes('——————')?`<div class="sub" style="font-size:11px;color:var(--muted)">已发 ${o.delivery_content.split('——————').length} 件</div>`:''}</td>
+        <td style="font-size:11px;color:var(--muted)">${esc(o.created_at)}</td>
+        <td>${o.status==='pending'?`<button class="btn btn-sm btn-primary" onclick="shipOrder(${o.id})">手动发货</button>`:''}
+          ${((o.status==='card_sent'||o.ship_mode==='card_only')&&o.source==='xianyu'&&o.account_id)?`<button class="btn btn-sm btn-primary" onclick="changeOrderStatus(${o.id})" title="真正去闲鱼平台把这笔订单从待发货点成已发货">改变订单状态</button>`:''}
+          ${(o.delivery_fail&&/发送失败|上传失败|补发/.test(o.delivery_fail))?`<button class="btn btn-sm btn-primary" onclick="resendOrder(${o.id})">补发</button>`:''}
+          <button class="btn btn-sm btn-danger" onclick="delOrder(${o.id})">删</button></td></tr>`).join('')}
+      </tbody></table>` : '<div class="empty">暂无订单，去「模拟测试」下一单试试</div>'}
+    </div></div>`;
+}
+function filterOrders(){
+  const acc=ORDER_UI.acc||'';
+  const st=ORDER_UI.status||'';
+  const kw=(ORDER_UI.kw||'').toLowerCase().trim();
+  const tb=document.querySelector('#content table tbody');
+  if(!tb) return;
+  let shown=0;
+  tb.querySelectorAll('tr').forEach(tr=>{
+    const ok=(!acc||tr.dataset.account===acc) && (!st||tr.dataset.status===st) && (!kw||(tr.dataset.search||'').includes(kw));
+    tr.style.display=ok?'':'none';
+    if(ok) shown++;
+  });
+  const cnt=document.getElementById('orderCount');
+  if(cnt){ const total=tb.querySelectorAll('tr').length; cnt.textContent=`显示 ${shown} / ${total} 单`; }
+}
+async function shipOrder(id){ const r=await post('/api/orders/'+id+'/ship'); toast(r.msg,r.ok?'ok':'err'); refresh(); }
+async function confirmOrder(id){ const r=await post('/api/orders/'+id+'/confirm'); toast(r.msg,r.ok?'ok':'err'); refresh(); }
+async function changeOrderStatus(id){
+  const r=await post('/api/orders/'+id+'/platform-ship'); toast(r.msg,r.ok?'ok':'err'); refresh();
+}
+async function resendOrder(id){ const r=await post('/api/orders/'+id+'/resend'); toast(r.msg,r.ok?'ok':'err'); refresh(); }
+async function delOrder(id){ confirmDo('确定删除此订单？',async()=>{ await del('/api/orders/'+id); toast('已删除','ok'); refresh(); }); }
+async function syncOrdersModal(){
+  const accounts=await api('/api/accounts');
+  const usable=accounts.filter(a=>a.cookie&&a.cookie.trim());
+  if(!usable.length){ toast('请先添加有 Cookie 的闲鱼账号','err'); return go('accounts'); }
+  openModal('同步闲鱼订单', `
+    <div class="form-row"><label>选择账号</label><select id="so_acc">
+      ${usable.map(a=>`<option value="${a.id}">${esc(a.alias||a.account)}</option>`).join('')}</select></div>
+    <div class="form-row"><label>拉取页数</label><input id="so_pages" type="number" min="1" max="10" value="3"><div class="form-hint">每页 20 单，用于补齐平台订单号（确认发货、自动评价需要）</div></div>
+  `, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="soBtn">开始同步</button>`);
+  document.getElementById('soBtn').onclick=async()=>{
+    const btn=document.getElementById('soBtn'); btn.disabled=true; btn.textContent='同步中…';
+    try{ const r=await post('/api/orders/sync',{account_id:parseInt(so_acc.value),pages:parseInt(so_pages.value)||3});
+      toast(r.msg,r.ok?'ok':'err'); closeModal(); refresh();
+    }catch(e){ toast(e.message,'err'); btn.disabled=false; btn.textContent='开始同步'; }
+  };
+}
+
+// ---------- 消息中心（服务器闲鱼电脑端）----------
+let currentSession = '';
+let chatTimer = null;
+let CHAT_UI = { kw: '', acc: '' };   // 会话筛选状态，刷新/轮询后回填
+async function pageMessages() {
+  const [sessions, live] = await Promise.all([api('/api/chat/sessions'), api('/api/live/status')]);
+  const onlineCount = live.filter(a=>a.live_status==='online').length;
+  document.getElementById('content').innerHTML = `
+    <div class="panel-body" style="font-size:12px;color:var(--muted);padding:10px 14px;background:var(--card2);border-radius:8px;margin-bottom:12px">
+      🖥️ <b>服务器闲鱼电脑端</b>：${live.length} 个账号中 <b style="color:${onlineCount?'var(--green)':'var(--muted)'}">${onlineCount} 个在线</b>。
+      新消息会实时收到这里，可直接回复。账号需在「闲鱼账号」页点「启动监听」。
+      <button class="btn btn-sm" style="float:right" onclick="go('accounts')">管理账号</button>
+    </div>
+    <div class="toolbar" style="margin-bottom:10px">
+      <input class="search" id="chatKw" placeholder="搜买家昵称 / 消息内容" value="${esc(CHAT_UI.kw||'')}" oninput="CHAT_UI.kw=this.value;filterSessions()" style="width:200px">
+      <select class="search" id="filterChatAccount" onchange="CHAT_UI.acc=this.value;filterSessions()" style="width:180px">
+        <option value="">所有店铺</option>${live.map(a=>`<option value="${a.id}" ${String(CHAT_UI.acc)===String(a.id)?'selected':''}>${esc(a.alias||a.account||('账号'+a.id))}</option>`).join('')}
+      </select>
+      <span style="color:var(--muted);font-size:12px">按买家 / 店铺筛选会话</span>
+    </div>
+    <div class="chat-layout">
+      <div class="panel"><div class="panel-head"><span>💬 会话列表</span><button class="btn btn-sm" onclick="loadSessions()">🔄</button></div>
+        <div class="panel-body" style="padding:0;max-height:600px;overflow-y:auto" id="sessionList">${renderSessions(sessions)}</div>
+      </div>
+      <div class="panel" style="display:flex;flex-direction:column">
+        <div class="panel-head"><span id="chatTitle">聊天记录</span><span class="sub" id="chatSub">选择会话开始</span></div>
+        <div class="panel-body" id="msgBox" style="flex:1;max-height:500px;overflow-y:auto">
+          <div class="empty">选择左侧会话查看聊天记录</div>
+        </div>
+        <div class="chat-input-bar" id="chatInputBar" style="display:none">
+          <input id="chatInput" placeholder="输入回复内容，回车发送…" onkeydown="if(event.key==='Enter')sendChatMsg()">
+          <button class="btn btn-primary btn-sm" onclick="sendChatMsg()">发送</button>
+        </div>
+      </div>
+    </div>`;
+  if(sessions.length) loadSession(sessions[0].session_id);
+  // 每 4 秒自动刷新会话和当前聊天
+  clearInterval(chatTimer);
+  chatTimer = setInterval(()=>{
+    if(document.getElementById('sessionList')) loadSessions(true);
+    if(currentSession && document.getElementById('msgBox')) loadSession(currentSession, true);
+  }, 2500);
+}
+function renderSessions(sessions){
+  return sessions.length ? sessions.map(s=>`
+    <div class="session-item ${s.session_id===currentSession?'active':''}" data-sid="${esc(s.session_id)}" data-account="${int(s.account_id)||0}" data-search="${esc(((s.nick||'')+' '+(s.buyer||'')+' '+(s.last_content||'')+' '+(s.account_name||'')).toLowerCase())}" onclick="loadSession('${esc(s.session_id)}')">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+        <b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.nick||s.buyer||'买家')}</b>
+        ${s.unread?`<span class="unread-badge">${s.unread}</span>`:''}
+      </div>
+      <div style="font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px">${s.msg_type==='image'?'[图片]':esc(s.last_content||'')}</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px;display:flex;justify-content:space-between">
+        <span>${esc(s.account_name||'')}</span><span>${esc(fmtTime(s.last_at))}</span>
+      </div>
+    </div>`).join('') : '<div class="empty">暂无会话<br><span style="font-size:11px">启动闲鱼账号监听后，新消息会出现在这里</span></div>';
+}
+function filterSessions(){
+  const acc=CHAT_UI.acc||'';
+  const kw=(CHAT_UI.kw||'').toLowerCase().trim();
+  document.querySelectorAll('#sessionList .session-item').forEach(el=>{
+    const ok=(!acc||el.dataset.account===acc)&&(!kw||(el.dataset.search||'').includes(kw));
+    el.style.display=ok?'':'none';
+  });
+}
+async function loadSessions(silent){
+  const sessions=await api('/api/chat/sessions');
+  const el=document.getElementById('sessionList'); if(!el)return;
+  el.innerHTML=renderSessions(sessions);
+  filterSessions();
+  const n = sessions.reduce((a,x)=>a+(x.unread||0),0);
+  const bd = document.getElementById('msgBadge');
+  if(bd){ bd.style.display = n?'inline-block':'none'; bd.textContent = n>99?'99+':n; }
+}
+let lastMsgCount = -1, lastSessionSid = '';
+async function loadSession(sid, silent){
+  currentSession=sid;
+  const msgs=await api('/api/chat/messages?session_id='+encodeURIComponent(sid));
+  const box=document.getElementById('msgBox'); if(!box)return;
+  // 轮询时消息数没变就不重绘，避免打断阅读和滚动
+  if(silent && sid===lastSessionSid && msgs.length===lastMsgCount) return;
+  const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  const first=msgs[0];
+  document.getElementById('chatTitle').textContent='聊天 · '+(first?.nick||first?.buyer||sid.slice(0,12));
+  document.getElementById('chatSub').textContent=msgs.length+' 条消息';
+  box.innerHTML=renderMsgs(msgs);
+  if(stick || !silent) box.scrollTop=box.scrollHeight;
+  document.getElementById('chatInputBar').style.display='flex';
+  document.querySelectorAll('.session-item').forEach(el=>el.classList.toggle('active',el.getAttribute('data-sid')===sid));
+  lastSessionSid=sid; lastMsgCount=msgs.length;
+  // 手机端选中会话后自动滚到聊天区
+  if(!silent && window.innerWidth<=760){
+    const p = box.closest('.panel'); if(p) p.scrollIntoView({behavior:'smooth', block:'start'});
+  }
+}
+function fmtTime(t){
+  if(!t) return '';
+  // 今天的消息只显示时间，其它显示 月-日 时:分
+  const d = new Date(String(t).replace(' ','T'));
+  if(isNaN(d)) return String(t).slice(5,16);
+  const now = new Date();
+  const sameDay = d.toDateString()===now.toDateString();
+  const hh = String(d.getHours()).padStart(2,'0'), mm = String(d.getMinutes()).padStart(2,'0');
+  return sameDay ? `${hh}:${mm}` : `${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${hh}:${mm}`;
+}
+function renderMsgs(msgs){
+  return msgs.length ? msgs.map(m=>{
+    let imgs=[]; try{ imgs = JSON.parse(m.images||'[]'); }catch(e){ imgs=[]; }
+    const isImg = (m.msg_type==='image') && imgs.length;
+    const body = isImg
+      ? imgs.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img class="chat-img" src="${esc(u)}" loading="lazy" alt="图片"></a>`).join('')
+      : `<div class="bubble">${esc(m.content)}</div>`;
+    const initial = (m.direction==='out' ? '我' : (m.nick||m.buyer||'买')).trim().slice(0,1);
+    const typeMap = {keyword:'关键词回复', default:'默认回复', auto:'自动回复', manual:'手动回复', sync:'手机端发出'};
+    const tl = typeMap[m.reply_type] || '';
+    return `<div class="msg ${m.direction==='out'?'out':''}">
+    <div class="avatar">${esc(initial)}</div>
+    <div>${body}
+      <div class="meta">${esc(m.nick||m.buyer)} · ${esc(fmtTime(m.created_at))}${tl?` · ${tl}`:''}</div>
+    </div></div>`;
+  }).join('') : '<div class="empty">暂无消息</div>';
+}
+async function sendChatMsg(){
+  const input=document.getElementById('chatInput');
+  const content=input.value.trim(); if(!content||!currentSession)return;
+  const r=await post('/api/chat/send',{session_id:currentSession,content});
+  toast(r.msg,r.ok?'ok':'err'); if(r.ok){input.value='';loadSession(currentSession);}
+}
+
+// ---------- 模拟测试 ----------
+async function pageSimulate() {
+  const products = await api('/api/products');
+  document.getElementById('content').innerHTML = `
+    <div class="two-col">
+      <div class="panel">
+        <div class="panel-head"><span>💬 模拟买家消息</span><span class="sub">验证自动回复</span></div>
+        <div class="panel-body">
+          <div class="form-row"><label>买家昵称</label><input id="sim_buyer" value="测试买家"></div>
+          <div class="form-row"><label>消息内容</label><input id="sim_content" placeholder="试试输入：在吗 / 多少钱 / 随便问问" value="在吗"></div>
+          <button class="btn btn-primary" onclick="simMessage()">发送并触发自动回复</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><span>📦 模拟买家下单</span><span class="sub">验证自动发货</span></div>
+        <div class="panel-body">
+          <div class="form-row"><label>商品</label><select id="sim_product">${products.map(p=>`<option value="${p.id}">${esc(p.name)} · ${money(p.price)}</option>`).join('')}</select></div>
+          <div class="form-row"><label>买家昵称</label><input id="sim_obuyer" value="测试买家"></div>
+          <div class="form-row"><label>测试订单号</label><input id="sim_orderno" value="TEST${Date.now().toString().slice(-8)}"><div class="form-hint">仅用于测试，来源标记为「模拟」不会计入真实闲鱼订单；相同订单号重复提交会被幂等拦截</div></div>
+          <button class="btn btn-primary" onclick="simOrder()">下单并触发自动发货</button>
+        </div>
+      </div>
+    </div>
+    <div class="panel"><div class="panel-head"><span>运行结果</span></div><div class="panel-body">
+      <div class="result-box" id="simResult">点击上方按钮查看结果…</div>
+    </div></div>`;
+}
+async function simMessage(){
+  const r=await post('/api/messages',{buyer:sim_buyer.value||'买家',content:sim_content.value,session_id:'sim-'+Date.now()});
+  document.getElementById('simResult').textContent = r.replied
+    ? `✅ 自动回复成功\n回复类型：${r.type}\n回复内容：${r.reply}` : `⚠️ ${r.reply||'未回复'}`;
+  toast('已触发','ok');
+}
+async function simOrder(){
+  const r=await post('/api/orders',{order_no:sim_orderno.value,buyer:sim_obuyer.value,product_id:parseInt(sim_product.value),source:'simulate'});
+  document.getElementById('simResult').textContent = `${r.ok?'✅':'⚠️'} ${r.msg}\n${r.content?'发货内容：'+r.content:''}`;
+  toast(r.msg,r.ok?'ok':'err');
+}
+
+// ---------- 评价文案库 ----------
+let RATE_ITEMS = [];
+async function pageRateTexts() {
+  document.getElementById('content').innerHTML = `
+    <div class="panel-body" style="font-size:12px;color:var(--muted);padding:10px 14px;background:var(--card2);border-radius:8px;margin-bottom:12px;line-height:1.9">
+      <div><b style="color:var(--text)">一行一条</b>：发货成功后，从启用中的文案里<b>随机抽一条</b>用于评价买家，不会总用同一句。</div>
+      <div><b style="color:var(--text)">批量加入</b>：直接粘贴一大段也行，换行或句号/问号/感叹号都会自动拆开，重复的自动跳过；也支持上传 txt / csv / md 文件。</div>
+      <div>单条上限 <b>200 字</b>（超出自动拆句）；文案库为空时，仍用账号设置里填的默认评价。</div>
+    </div>
+    <div class="panel" style="margin-bottom:12px"><div class="panel-body" style="display:flex;align-items:center;gap:10px;font-size:13px">
+      <span style="color:var(--muted);flex-shrink:0">🎲 随机预览</span>
+      <span id="ratePreview" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)">—</span>
+      <button class="btn btn-sm" onclick="rateRandom()">换一条</button>
+    </div></div>
+    <div class="toolbar">
+      <button class="btn btn-primary" onclick="rateTextModal()">＋ 粘贴文案</button>
+      <button class="btn" onclick="document.getElementById('rateFile').click()">⬆ 上传文件</button>
+      <input type="file" id="rateFile" accept=".txt,.csv,.md,text/plain" style="display:none" onchange="uploadRateText(this)">
+      <button class="btn" onclick="rateToggleAll(1)">全部启用</button>
+      <button class="btn" onclick="rateToggleAll(0)">全部停用</button>
+      <span class="spacer"></span>
+      <input class="search" id="rateSearch" placeholder="搜索文案…" oninput="renderRateTable()" style="width:170px">
+      <button class="btn" onclick="loadRateItems()">🔄 刷新</button>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><span>文案库</span><span class="sub" id="rateCount">—</span></div>
+      <div class="panel-body" style="padding:0" id="rateTable"><div class="empty">加载中…</div></div>
+    </div>`;
+  await loadRateItems();
+  rateRandom();
+}
+
+async function loadRateItems() {
+  const d = await api('/api/rate_texts');
+  RATE_ITEMS = d.items || [];
+  renderRateTable();
+}
+
+function rateCountText(kw, list) {
+  const on = RATE_ITEMS.filter(x => int(x.enabled)).length;
+  return `${RATE_ITEMS.length} 条 · 启用 ${on} 条` + (kw ? ` · 匹配 ${list.length}` : '');
+}
+
+function renderRateTable() {
+  const box = document.getElementById('rateTable'); if (!box) return;
+  const kw = (document.getElementById('rateSearch')?.value || '').trim().toLowerCase();
+  const list = kw ? RATE_ITEMS.filter(x => (x.content || '').toLowerCase().includes(kw)) : RATE_ITEMS;
+  const cnt = document.getElementById('rateCount');
+  if (cnt) cnt.textContent = rateCountText(kw, list);
+  box.innerHTML = list.length ? `<table class="rtable"><thead><tr><th>文案内容</th><th style="width:70px">字数</th><th style="width:70px">已用</th><th style="width:80px">状态</th><th style="width:90px">操作</th></tr></thead><tbody>
+    ${list.map(x => `<tr data-id="${x.id}">
+      <td data-label="文案"><div style="white-space:normal;line-height:1.55;word-break:break-word">${esc(x.content)}</div></td>
+      <td data-label="字数" style="color:var(--muted)">${(x.content || '').length}</td>
+      <td data-label="已用" style="color:var(--muted)">${int(x.used_count)}</td>
+      <td data-label="状态"><span class="sw ${int(x.enabled) ? 'on' : ''}" title="点击启用/停用" onclick="toggleRateText(this,${x.id})"></span></td>
+      <td style="white-space:nowrap" data-label="操作"><button class="btn btn-sm btn-danger" onclick="delRateText(${x.id},this)">删除</button></td>
+    </tr>`).join('')}</tbody></table>`
+    : `<div class="empty">${kw ? '没有匹配的文案' : '还没有文案，点「粘贴文案」或「上传文件」添加'}</div>`;
+}
+
+async function toggleRateText(el, id) {
+  const on = el.classList.contains('on') ? 0 : 1;
+  el.classList.add('busy');
+  try {
+    await api('/api/rate_texts/' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: on }) });
+    el.classList.toggle('on', !!on);
+    const it = RATE_ITEMS.find(x => x.id === id); if (it) it.enabled = on;
+    const cnt = document.getElementById('rateCount');
+    const kw = (document.getElementById('rateSearch')?.value || '').trim().toLowerCase();
+    if (cnt) cnt.textContent = rateCountText(kw, kw ? RATE_ITEMS.filter(x => (x.content || '').toLowerCase().includes(kw)) : RATE_ITEMS);
+  } catch (e) { toast(e.message, 'err'); }
+  finally { el.classList.remove('busy'); }
+}
+
+async function delRateText(id, btn) {
+  confirmDo('确定删除这条评价文案？', async () => {
+    try {
+      await api('/api/rate_texts/' + id, { method: 'DELETE' });
+      RATE_ITEMS = RATE_ITEMS.filter(x => x.id !== id);
+      const tr = btn && btn.closest ? btn.closest('tr') : null;
+      if (tr) tr.remove();                       // 只删当前行，不刷新整页
+      const cnt = document.getElementById('rateCount');
+      const kw = (document.getElementById('rateSearch')?.value || '').trim().toLowerCase();
+      if (cnt) cnt.textContent = rateCountText(kw, kw ? RATE_ITEMS.filter(x => (x.content || '').toLowerCase().includes(kw)) : RATE_ITEMS);
+      const box = document.getElementById('rateTable');
+      if (box && !box.querySelector('tbody tr')) {
+        box.innerHTML = '<div class="empty">还没有文案，点「粘贴文案」或「上传文件」添加</div>';
+      }
+      toast('已删除', 'ok');
+    } catch (e) { toast(e.message, 'err'); }
+  });
+}
+
+async function rateToggleAll(on) {
+  if (!RATE_ITEMS.length) return toast('文案库是空的', 'err');
+  try {
+    await post('/api/rate_texts/toggle_all', { enabled: on });
+    toast(on ? '已全部启用' : '已全部停用', 'ok');
+    await loadRateItems();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function rateRandom() {
+  const el = document.getElementById('ratePreview'); if (!el) return;
+  try {
+    const r = await api('/api/rate_texts/random');
+    el.textContent = r.content || '文案库为空（发货时用账号设置里的默认评价）';
+    el.title = r.content || '';
+  } catch (e) { /* 忽略 */ }
+}
+
+function rateSplitClient(raw) {
+  const out = [], seen = new Set();
+  for (const line0 of String(raw || '').replace(/\r\n?/g, '\n').split('\n')) {
+    const line = line0.trim(); if (!line) continue;
+    const sentN = (line.match(/[。！？!?；;]/g) || []).length;
+    const longPara = line.length > 40 && sentN >= 2;
+    let chunks;
+    if (line.length <= 200 && !longPara) { chunks = [line]; }
+    else if (longPara && line.length <= 200) { chunks = line.split(/(?<=[。！？!?；;])/).map(s => s.trim()).filter(Boolean); }
+    else {
+      chunks = []; let buf = '';
+      for (const seg of line.split(/(?<=[。！？!?；;])/)) {
+        if (!seg) continue;
+        if ((buf + seg).length <= 200) { buf += seg; continue; }
+        if (buf) chunks.push(buf);
+        let rest = seg;
+        while (rest.length > 200) { chunks.push(rest.slice(0, 200)); rest = rest.slice(200); }
+        buf = rest;
+      }
+      if (buf) chunks.push(buf);
+    }
+    for (let s of chunks) {
+      s = s.replace(/^(?:\d{1,3}[\.、\)）]\s*|[-*•·]\s+)/, '').trim();
+      if (!s || seen.has(s)) continue;
+      seen.add(s); out.push(s);
+    }
+  }
+  return out;
+}
+
+function ratePreviewCount() {
+  const el = document.getElementById('rt_preview'); if (!el) return;
+  const items = rateSplitClient(document.getElementById('rt_text')?.value || '');
+  if (!items.length) { el.textContent = '—'; return; }
+  el.textContent = `共 ${items.length} 条\n` +
+    items.slice(0, 6).map((s, i) => `${i + 1}. ${s.length > 48 ? s.slice(0, 48) + '…' : s}`).join('\n') +
+    (items.length > 6 ? `\n… 还有 ${items.length - 6} 条` : '');
+}
+
+function rateTextModal() {
+  openModal('添加评价文案', `
+    <div class="form-row"><label>评价文案 *</label>
+      <textarea id="rt_text" oninput="ratePreviewCount()" placeholder="一行一条，例如：&#10;发货很快，卖家态度很好&#10;卡密可用，下次还来&#10;&#10;也可以直接粘贴一大段话，会自动按句号拆成多条" style="min-height:190px"></textarea>
+    </div>
+    <div class="form-row"><label>识别结果</label>
+      <pre id="rt_preview" style="background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:12px;white-space:pre-wrap;word-break:break-word;margin:0;max-height:150px;overflow:auto"></pre>
+      <div class="form-hint">一行一条；超过 200 字的段落会按句号/问号/感叹号自动拆开；与库里重复的自动跳过</div>
+    </div>
+  `, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="saveBtn">添加</button>`);
+  ratePreviewCount();
+  document.getElementById('saveBtn').onclick = async () => {
+    const text = (document.getElementById('rt_text').value || '').trim();
+    if (!text) return toast('请先粘贴文案', 'err');
+    try {
+      const r = await post('/api/rate_texts', { text });
+      toast(`已添加 ${r.added} 条` + (r.skipped ? `，跳过重复 ${r.skipped} 条` : ''), 'ok');
+      closeModal(); await loadRateItems(); rateRandom();
+    } catch (e) { toast(e.message, 'err'); }
+  };
+}
+
+async function uploadRateText(inp) {
+  const f = inp.files && inp.files[0]; if (!f) return;
+  const fd = new FormData(); fd.append('file', f);
+  const t = getToken();
+  const url = '/api/rate_texts/upload' + (t ? '?token=' + encodeURIComponent(t) : '');
+  try {
+    const r = await fetch(url, { method: 'POST', body: fd });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.detail || '上传失败');
+    toast(`上传成功：新增 ${d.added} 条` + (d.skipped ? `，跳过重复 ${d.skipped} 条` : ''), 'ok');
+    inp.value = '';
+    await loadRateItems(); rateRandom();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+// ---------- 闲鱼账号 ----------
+let ACC_UI = { page:1, size:20, status:'', kw:'', sel:new Set() };
+
+async function pageAccounts(){
+  const [list, live] = await Promise.all([api('/api/accounts'), api('/api/live/status')]);
+  cache.accounts = list; cache.live = live;
+  document.getElementById('content').innerHTML = `
+    <div class="panel">
+      <div class="panel-head">
+        <span>🐟 账号列表</span>
+        <div style="display:flex;align-items:center;gap:10px">
+          <span class="sub" id="accHeadSub">—</span>
+          <button class="btn btn-sm" id="accSelAllBtn" onclick="accToggleAll()">全选</button>
+        </div>
+      </div>
+      <div class="batch-bar">
+        <button class="bbtn bb-green" onclick="accBatch('start')"><svg viewBox="0 0 24 24"><path d="M7 4.5l12 7.5-12 7.5z"/></svg>批量启动</button>
+        <button class="bbtn bb-gray" onclick="accBatch('stop')"><svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1"/><rect x="13.5" y="5" width="4" height="14" rx="1"/></svg>批量停止</button>
+        <button class="bbtn" onclick="accBatch('notify')"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 5 2 6 2 6H4s2-1 2-6"/><path d="M9.5 20a2.5 2.5 0 0 0 5 0"/><path d="M3 3l18 18"/></svg>关闭通知</button>
+        <button class="bbtn bb-red" onclick="accBatch('clear')"><svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>清除 Cookie</button>
+        <button class="bbtn bb-blue" onclick="accBatch('renew')"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>账号续期</button>
+        <button class="bbtn bb-amber" onclick="accBatch('rate')"><svg viewBox="0 0 24 24"><path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/></svg>订单补评价</button>
+        <button class="bbtn" onclick="accExport()"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M4 20h16"/></svg>导出</button>
+        <button class="bbtn" onclick="document.getElementById('accFile').click()"><svg viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M7.5 7.5L12 3l4.5 4.5"/><path d="M4 20h16"/></svg>导入</button>
+        <input type="file" id="accFile" accept=".json,application/json" style="display:none" onchange="accImport(this)">
+      </div>
+      <div class="acc-filter">
+        <input class="search" id="accKw" placeholder="搜索备注名 / 账号 / 备注" oninput="ACC_UI.kw=this.value.trim();ACC_UI.page=1;renderAccTable()">
+        <select class="search" id="accSt" onchange="ACC_UI.status=this.value;ACC_UI.page=1;renderAccTable()" style="width:150px">
+          <option value="">全部状态</option>
+          <option value="online">在线</option>
+          <option value="connecting">连接中</option>
+          <option value="offline">离线</option>
+          <option value="expired">需重新登录</option>
+          <option value="risk">风控冷却</option>
+          <option value="error">异常</option>
+        </select>
+        <span class="spacer"></span>
+        <button class="btn btn-primary" onclick="openQrLogin()">扫码登录</button>
+        <button class="btn" onclick="editAccount()">＋ 手动添加 Cookie</button>
+      </div>
+      <div id="accTable"></div>
+      <div class="acc-pager" id="accPager"></div>
+    </div>`;
+  renderAccTable();
+}
+
+function accLiveMap(){ const m={}; (cache.live||[]).forEach(x=>m[x.id]=x); return m; }
+function accStatus(a, lm){ return (lm[a.id] && lm[a.id].live_status) || 'offline'; }
+
+// 登录态：区分「正常 / 令牌过期 / 需扫码 / 风控冷却」，不再只显示一个在线离线
+function accTokenCell(a, lv){
+  const st = a.token_state || '';
+  const map = {
+    ok: ['tag-green', '正常'],
+    token: ['tag-amber', '令牌过期'],
+    risk: ['tag-red', '风控冷却'],
+    session: ['tag-red', '需重新扫码'],
+    invalid: ['tag-red', 'Cookie 不完整'],
+    network: ['tag-amber', '网络异常'],
+    fail: ['tag-amber', '续期异常'],
+  };
+  let [cls, txt] = map[st] || (lv.live_status === 'online' ? ['tag-green', '正常'] : ['tag-gray', '未校验']);
+  if (!a.cookie) { cls = 'tag-gray'; txt = '未登录'; }
+  const last = (a.last_renew_at || '').slice(5, 16);
+  const note = a.token_note || (lv.error || '');
+  return `<div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start">
+    <span class="tag ${cls}" title="${esc(note)}">${txt}</span>
+    <span style="font-size:11px;color:var(--muted)">${last ? ('上次续期 ' + last) : (a.cookie ? '尚未续期' : '')}</span>
+    <label style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);cursor:pointer">
+      <span class="sw sw-sm ${int(a.auto_renew)!==0?'on':''}" onclick="event.stopPropagation();accAutoRenew(${a.id},this)"></span>自动续期
+    </label>
+  </div>`;
+}
+
+async function accAutoRenew(id, el){
+  const on = !el.classList.contains('on');
+  el.classList.toggle('on', on);
+  try {
+    await post(`/api/accounts/${id}/auto_renew`, { on: on ? 1 : 0 });
+    toast(on ? '已开启自动续期（每 6 小时）' : '已关闭自动续期', 'ok');
+  } catch (e) { el.classList.toggle('on', !on); toast(e.message, 'err'); }
+}
+
+const RENEW_TIPS = {
+  risk: ['闲鱼风控拦截（RGV587 被挤爆）', '这不是 Cookie 失效。系统已进入冷却，不会继续猛重试。处理办法：<br>1）先在手机闲鱼里确认账号能正常收发消息；<br>2）关掉电脑上其它已登录的闲鱼网页/插件；<br>3）等 10~30 分钟再点「续期」；<br>4）仍不行就重新扫码登录（扫码拿到的是最新且带 x5sec 的 Cookie）。'],
+  session: ['登录态已失效', 'Cookie 已被平台作废，续期救不回来。请点「扫码登录」重新扫码，或用电脑浏览器重新导出 Cookie 后粘贴。'],
+  invalid: ['Cookie 不完整', '缺少 unb / _m_h5_tk 等关键字段。请从浏览器开发者工具复制完整 Cookie（不要只复制 cookie2）。'],
+  network: ['网络异常', '服务器连不上闲鱼接口，稍后重试；如果服务器在境外，建议换国内线路。'],
+  token: ['令牌刷新失败', '多次重签后仍是令牌过期，通常是 Cookie 已被替换。请重新导出 Cookie。'],
+  fail: ['续期失败', '闲鱼接口返回异常，稍后重试或重新扫码。'],
+};
+
+function showRenewFail(items){
+  const arr = Array.isArray(items) ? items : [items];
+  const rows = arr.map(r => {
+    const t = RENEW_TIPS[r.kind] || ['续期失败', esc(r.msg || '')];
+    return `<div style="padding:10px 0;border-bottom:1px solid var(--line)">
+      <div><b>${esc(r.alias || ('账号 #' + r.id))}</b> · <span style="color:var(--red)">${t[0]}</span></div>
+      <div style="font-size:12px;color:var(--muted);line-height:1.75;margin-top:4px">${t[1]}</div>
+      ${r.msg ? `<div style="font-size:11px;color:var(--muted);margin-top:4px;word-break:break-all">原始信息：${esc(r.msg)}</div>` : ''}
+    </div>`;
+  }).join('');
+  openModal('续期没有成功', rows, `<button class="btn" onclick="closeModal()">知道了</button>`);
+}
+
+async function accRenew(id){
+  const a = (cache.accounts || []).find(x => x.id === id) || { id };
+  toast('正在续期，最长约 30 秒…', 'ok');
+  try {
+    const r = await post(`/api/accounts/${id}/renew`, {});
+    if (r.ok) { toast(r.msg || '续期成功', 'ok'); }
+    else { showRenewFail({ ...r, alias: a.alias || a.account }); }
+    await pageAccounts();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+function accFiltered(){
+  const lm = accLiveMap();
+  return (cache.accounts||[]).filter(a=>{
+    if (ACC_UI.status && accStatus(a, lm) !== ACC_UI.status) return false;
+    if (ACC_UI.kw){
+      const k = ACC_UI.kw.toLowerCase();
+      if (![a.alias,a.account,a.note].join(' ').toLowerCase().includes(k)) return false;
+    }
+    return true;
+  });
+}
+function accSelInfo(){
+  const el = document.getElementById('accHeadSub');
+  if (el) el.textContent = `共 ${(cache.accounts||[]).length} 个 · 已选 ${ACC_UI.sel.size} 个`;
+  const btn = document.getElementById('accSelAllBtn');
+  if (btn){
+    const list = accFiltered();
+    const all = list.length && list.every(a=>ACC_UI.sel.has(a.id));
+    btn.textContent = all ? '取消全选' : '全选';
+  }
+}
+
+function accToggleAll(){
+  const list = accFiltered();
+  const all = list.length && list.every(a=>ACC_UI.sel.has(a.id));
+  if (all) list.forEach(a=>ACC_UI.sel.delete(a.id));
+  else list.forEach(a=>ACC_UI.sel.add(a.id));
+  renderAccTable();
+}
+
+function renderAccTable(){
+  const box = document.getElementById('accTable'); if (!box) return;
+  const lm = accLiveMap();
+  const list = accFiltered();
+  const pages = Math.max(1, Math.ceil(list.length / ACC_UI.size));
+  if (ACC_UI.page > pages) ACC_UI.page = pages;
+  const start = (ACC_UI.page - 1) * ACC_UI.size;
+  const rows = list.slice(start, start + ACC_UI.size);
+
+  box.innerHTML = list.length ? `<table class="rtable"><thead><tr>
+      <th style="width:30%"><label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer">
+        <input class="acc-ck" type="checkbox" id="accAll" onchange="accSelectAll(this.checked)">账号</label></th>
+      <th>监听状态</th><th>登录态</th><th>发货策略</th><th>备注</th><th>Cookie</th><th style="width:230px">操作</th>
+    </tr></thead><tbody>
+    ${rows.map(a=>{
+      const st = accStatus(a, lm);
+      const lv = lm[a.id] || {};
+      const policy = `${int(a.auto_rate)?'<span class="tag tag-blue">自动评价</span>':''}`;
+      return `<tr data-id="${a.id}">
+        <td data-label="账号"><div class="acc-name">
+          <input class="acc-ck" type="checkbox" ${ACC_UI.sel.has(a.id)?'checked':''} onchange="accToggle(${a.id},this.checked)">
+          <div style="min-width:0">
+            <b>${esc(a.alias)||('账号 #'+a.id)}</b>
+            ${int(a.notify_off)?'<span class="tag tag-gray" title="该账号未读不计数">已静音</span>':''}
+            <div style="font-size:11px;color:var(--muted);margin-top:2px">${esc(a.account)||'未填账号'}${a.cookie?'':' · <span style="color:var(--red)">无 Cookie</span>'}</div>
+          </div></div></td>
+        <td data-label="监听状态">${st==='online'?'<span class="tag tag-green">● 在线</span>':st==='connecting'?'<span class="tag tag-blue">连接中</span>':st==='expired'?'<span class="tag tag-red" title="Cookie 已失效，请重新扫码登录">● 需重新登录</span>':st==='risk'?'<span class="tag tag-red" title="被闲鱼风控拦截，冷却后自动重试">● 风控冷却</span>':st==='error'?`<span class="tag tag-red" title="${esc(lv.error||'')}">异常</span>`:'<span class="tag tag-gray">离线</span>'}</td>
+        <td data-label="登录态">${accTokenCell(a, lv)}</td>
+        <td data-label="发货策略"><div style="display:flex;gap:4px;flex-wrap:wrap">${policy}</div></td>
+        <td data-label="备注" style="color:var(--muted)">${esc(a.note)||'-'}</td>
+        <td data-label="Cookie" class="code-cell" title="${esc(a.cookie)}">${a.cookie?esc(a.cookie).slice(0,18)+'…':'<span style="color:var(--red)">未登录</span>'}</td>
+        <td data-label="操作" style="white-space:nowrap">
+          ${a.cookie?`<button class="btn btn-sm" onclick="accRenew(${a.id})" title="刷新登录态并重连">续期</button>`:''}
+          ${st==='online'
+            ? `<button class="btn btn-sm" onclick="liveControl('stop',${a.id})">停止</button>`
+            : `<button class="btn btn-sm" style="color:var(--green);border-color:rgba(22,168,121,.4)" onclick="liveControl('start',${a.id})">启动</button>`}
+          <button class="btn btn-sm" onclick="accountSettings(${a.id})">设置</button>
+          <button class="btn btn-sm" onclick="accountMore(${a.id})">更多</button>
+        </td></tr>`;
+    }).join('')}</tbody></table>`
+    : `<div class="empty">${(cache.accounts||[]).length ? '没有符合筛选条件的账号' : '暂无闲鱼账号，点「扫码登录」或「手动添加 Cookie」开始'}</div>`;
+
+  const pager = document.getElementById('accPager');
+  if (pager) pager.innerHTML = `
+    <span>每页</span>
+    <select class="search" onchange="ACC_UI.size=parseInt(this.value)||20;ACC_UI.page=1;renderAccTable()">
+      ${[20,50,100].map(n=>`<option value="${n}" ${ACC_UI.size===n?'selected':''}>${n}</option>`).join('')}
+    </select>
+    <span>条，共 ${list.length} 条</span>
+    <span class="spacer"></span>
+    <span>第 ${ACC_UI.page} / ${pages} 页</span>
+    <button class="btn btn-sm" ${ACC_UI.page<=1?'disabled':''} onclick="accGo(-1)">‹</button>
+    <button class="btn btn-sm" ${ACC_UI.page>=pages?'disabled':''} onclick="accGo(1)">›</button>`;
+  accSelInfo();
+  const all = document.getElementById('accAll');
+  if (all && rows.length) all.checked = rows.every(a=>ACC_UI.sel.has(a.id));
+}
+
+function accGo(d){
+  const list = accFiltered();
+  const pages = Math.max(1, Math.ceil(list.length / ACC_UI.size));
+  ACC_UI.page = Math.min(pages, Math.max(1, ACC_UI.page + d));
+  renderAccTable();
+}
+function accToggle(id, on){ on ? ACC_UI.sel.add(id) : ACC_UI.sel.delete(id); accSelInfo();
+  const all = document.getElementById('accAll'); if (all) all.checked = false; }
+function accSelectAll(on){
+  const list = accFiltered();
+  if (on) list.forEach(a=>ACC_UI.sel.add(a.id));
+  else list.forEach(a=>ACC_UI.sel.delete(a.id));
+  renderAccTable();
+}
+function accIds(){
+  const ids = [...ACC_UI.sel];
+  if (!ids.length) { toast('请先勾选账号', 'err'); return null; }
+  return ids;
+}
+
+async function accBatch(kind){
+  const ids = accIds(); if (!ids) return;
+  const accs = (cache.accounts||[]).filter(a=>ids.includes(a.id));
+  try{
+    if (kind === 'start'){
+      let ok=0, fail=0;
+      for (const a of accs){
+        if (!a.cookie) { fail++; continue; }
+        try { const r = await post('/api/live/start',{account_id:a.id}); r.ok?ok++:fail++; } catch(e){ fail++; }
+      }
+      toast(`已启动 ${ok} 个` + (fail?`，${fail} 个失败（无 Cookie 或连接失败）`:''), ok?'ok':'err');
+      setTimeout(refresh, 2200);
+    } else if (kind === 'stop'){
+      for (const a of accs){ try{ await post('/api/live/stop',{account_id:a.id}); }catch(e){} }
+      toast(`已停止 ${accs.length} 个账号`, 'ok');
+      setTimeout(refresh, 800);
+    } else if (kind === 'notify'){
+      const r = await post('/api/accounts/notify',{ids, off:1});
+      toast(`已关闭 ${r.count} 个账号的未读通知`, 'ok');
+      await pageAccounts();
+    } else if (kind === 'clear'){
+      confirmDo('清除后这些账号需要重新扫码登录，已连接的会断开。确定继续？', async()=>{
+        const r = await post('/api/accounts/clear-cookie',{ids});
+        toast(`已清除 ${r.count} 个账号的 Cookie`, 'ok');
+        ACC_UI.sel.clear(); await pageAccounts();
+      });
+    } else if (kind === 'renew'){
+      toast('正在续期（刷新登录态并重连），最长约 30 秒…', 'ok');
+      const r = await post('/api/accounts/renew',{ids});
+      toast(r.msg || '已续期', r.failed ? 'err' : 'ok');
+      const bad = (r.items || []).filter(x => !x.ok).map(x => {
+        const a = accs.find(y => y.id === x.id) || {};
+        return { ...x, alias: a.alias || a.account };
+      });
+      if (bad.length) showRenewFail(bad);
+      ACC_UI.sel.clear();
+      setTimeout(pageAccounts, 800);
+    } else if (kind === 'rate'){
+      confirmDo(`将为 ${ids.length} 个账号各补评最多 3 单，每条间隔 20~45 秒。确定继续？`, async()=>{
+        let ok=0, fail=0;
+        for (const id of ids){
+          try { await post('/api/rate/run',{account_id:id, limit:3, force:1}); ok++; } catch(e){ fail++; }
+        }
+        toast(`已提交 ${ok} 个账号的补评价任务` + (fail?`，${fail} 个失败`:''), ok?'ok':'err');
+      });
+    }
+  } catch(e){ toast(e.message, 'err'); }
+}
+
+function accExport(){
+  const list = (cache.accounts||[]).map(a=>({alias:a.alias,account:a.account,cookie:a.cookie,note:a.note}));
+  if (!list.length) return toast('没有可导出的账号', 'err');
+  const blob = new Blob([JSON.stringify({version:1, exported_at:new Date().toISOString(), accounts:list}, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `闲鱼账号备份-${new Date().toISOString().slice(0,10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 3000);
+  toast(`已导出 ${list.length} 个账号（含 Cookie，请妥善保管）`, 'ok');
+}
+
+async function accImport(inp){
+  const f = inp.files && inp.files[0]; if (!f) return;
+  try{
+    const data = JSON.parse(await f.text());
+    const items = Array.isArray(data) ? data : (data.accounts || []);
+    if (!items.length) throw new Error('文件里没有账号数据');
+    const r = await post('/api/accounts/import', {items});
+    toast(`导入完成：新增 ${r.added}，跳过重复 ${r.skipped}`, 'ok');
+    inp.value = ''; await pageAccounts();
+  } catch(e){ toast(e.message || '导入失败', 'err'); inp.value = ''; }
+}
+
+async function liveControl(action, id){
+  const r = await post('/api/live/'+action,{account_id:id});
+  toast(r.msg||(action==='start'?'已启动':'已停止'), r.ok?'ok':'err');
+  setTimeout(refresh, action==='stop'?600:2000);
+}
+
+function accountMore(id){
+  const a = (cache.accounts||[]).find(x=>x.id===id); if (!a) return;
+  openModal('账号操作 · ' + (a.alias || a.account || ('#'+id)), `
+    <div class="form-row"><label>当前状态</label>
+      <div style="font-size:13px;line-height:1.8">
+        ${esc(a.account)||'未填账号'} · ${a.cookie?'Cookie 已保存':'<span style="color:var(--red)">无 Cookie</span>'}
+        ${int(a.notify_off)?' · <span class="tag tag-gray">已关闭通知</span>':''}
+      </div></div>
+    <div class="form-row"><label>登录态</label>
+      <div style="font-size:13px;line-height:1.8">
+        ${a.token_state==='ok'||(!a.token_state&&a.cookie)?'<span class="tag tag-green">正常</span>':a.token_state==='risk'?'<span class="tag tag-red">风控冷却</span>':a.token_state==='session'?'<span class="tag tag-red">需重新扫码</span>':a.token_state?`<span class="tag tag-amber">${esc(a.token_state)}</span>`:'<span class="tag tag-gray">未校验</span>'}
+        ${a.last_renew_at?` · 上次续期 ${esc(a.last_renew_at)}`:''}
+        ${int(a.auto_renew)!==0?' · 自动续期已开':' · 自动续期已关'}
+        ${a.login_phone?` · 密码续期凭据：<b>${esc(a.login_phone)}</b>${a.has_password?'（密码已存）':'<span style="color:var(--red)">（未存密码）</span>'}`:' · <span style="color:var(--muted)">未配置密码续期</span>'}
+        ${a.token_note?`<div style="font-size:11px;color:var(--muted);margin-top:4px;line-height:1.7;word-break:break-all">${esc(a.token_note)}</div>`:''}
+      </div></div>
+    <div class="btn-row">
+      <button class="btn" onclick="closeModal();editAccount(${id})">编辑账号</button>
+      <button class="btn" onclick="copyCookie(${id})">复制 Cookie</button>
+      <button class="btn" onclick="toggleNotifyOne(${id})">${int(a.notify_off)?'开启通知':'关闭通知'}</button>
+      <button class="btn" onclick="renewOne(${id})">账号续期</button>
+      <button class="btn" onclick="passwordRenewOne(${id})">密码续期${a.has_password?'':'（需先填密码）'}</button>
+      <button class="btn btn-danger" onclick="clearCookieOne(${id})">清除 Cookie</button>
+      <button class="btn btn-danger" onclick="closeModal();delAccount(${id})">删除账号</button>
+    </div>`, `<button class="btn" onclick="closeModal()">关闭</button>`);
+}
+
+async function copyCookie(id){
+  const a = (cache.accounts||[]).find(x=>x.id===id); if (!a || !a.cookie) return toast('该账号没有 Cookie','err');
+  try{
+    await navigator.clipboard.writeText(a.cookie);
+    toast('Cookie 已复制','ok');
+  }catch(e){
+    const ta = document.createElement('textarea'); ta.value = a.cookie;
+    document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+    toast('Cookie 已复制','ok');
+  }
+}
+async function toggleNotifyOne(id){
+  const a = (cache.accounts||[]).find(x=>x.id===id);
+  const r = await post('/api/accounts/notify',{ids:[id], off: int(a&&a.notify_off)?0:1});
+  toast(r.count ? (int(a&&a.notify_off)?'已开启通知':'已关闭通知') : '操作失败', 'ok');
+  closeModal(); refresh();
+}
+async function renewOne(id){
+  closeModal();
+  await accRenew(id);
+}
+async function passwordRenewOne(id){
+  const a = (cache.accounts||[]).find(x=>x.id===id);
+  if (!a || !a.has_password || !a.login_phone){
+    closeModal(); toast('请先在「编辑账号」里填写登录手机号和密码','err'); return;
+  }
+  closeModal();
+  toast('正在用账号密码重新登录，请稍候…','ok');
+  try{
+    const r = await post(`/api/accounts/${id}/password_renew`, {});
+    if (r.ok){ toast(r.msg||'密码续期成功','ok'); }
+    else {
+      // 滑块/人脸/密码错误等，给可操作的提示
+      toast(r.msg||'密码续期失败','err');
+      if (r.kind==='slider' || r.kind==='face')
+        setTimeout(()=>goLogin(), 900);
+    }
+  }catch(e){ toast(e.message,'err'); }
+  setTimeout(refresh, 1200);
+}
+function clearCookieOne(id){
+  confirmDo('清除后该账号需要重新扫码登录，确定继续？', async()=>{
+    await post('/api/accounts/clear-cookie',{ids:[id]});
+    toast('已清除 Cookie','ok'); closeModal(); refresh();
+  });
+}
+
+function editAccount(id) {
+  const a = id ? cache.accounts?.find(x=>x.id===id) : null;
+  openModal(id?'编辑闲鱼账号':'添加闲鱼账号', `
+    <div class="grid-2">
+      <div class="form-row"><label>备注名</label><input id="f_alias" value="${esc(a?.alias||'')}" placeholder="如：主号"></div>
+      <div class="form-row"><label>账号（手机号/昵称）</label><input id="f_account" value="${esc(a?.account||'')}" placeholder="如：138****8888"></div>
+    </div>
+    <div class="form-row"><label>Cookie（document.cookie 完整内容）</label>
+      <textarea id="f_cookie" placeholder="从已登录闲鱼的浏览器控制台执行 document.cookie 复制粘贴" style="min-height:110px">${esc(a?.cookie||'')}</textarea>
+      <div class="form-hint">仅保存在本机数据库，不会外发。Cookie 会过期，登录后需重新更新。</div></div>
+    <div class="grid-2">
+      <div class="form-row"><label>登录手机号（用于密码续期）</label>
+        <input id="f_phone" value="${esc(a?.login_phone||'')}" placeholder="闲鱼登录手机号" autocomplete="off"></div>
+      <div class="form-row"><label>登录密码（用于密码续期）</label>
+        <input id="f_pwd" type="password" value="" placeholder="${a?.has_password?'已保存，留空表示不修改':'输入闲鱼登录密码'}" autocomplete="new-password">
+        <div class="form-hint">密码仅保存在本机数据库，用于登录态失效时重新登录续期；触发滑块/人脸时仍需扫码。</div></div>
+    </div>
+    <div class="grid-2">
+      <div class="form-row"><label>状态</label><select id="f_status">
+        <option value="offline" ${a?.status==='offline'?'selected':''}>离线</option>
+        <option value="online" ${a?.status==='online'?'selected':''}>在线</option>
+        <option value="error" ${a?.status==='error'?'selected':''}>异常</option></select></div>
+      <div class="form-row"><label>备注</label><input id="f_note" value="${esc(a?.note||'')}"></div>
+    </div>
+  `, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="saveBtn">保存</button>`);
+  document.getElementById('saveBtn').onclick = async () => {
+    const body = { alias: f_alias.value.trim(), account: f_account.value.trim(), cookie: f_cookie.value.trim(),
+      status: f_status.value, note: f_note.value.trim(),
+      login_phone: f_phone.value.trim(), login_password: f_pwd.value };
+    try { id ? await put('/api/accounts/'+id, body) : await post('/api/accounts', body);
+      toast('已保存','ok'); closeModal(); refresh(); } catch(e){ toast(e.message,'err'); }
+  };
+}
+async function delAccount(id){ confirmDo('确定删除此闲鱼账号？', async()=>{ await del('/api/accounts/'+id); toast('已删除','ok'); refresh(); }); }
+
+function accountSettings(id){
+  const a = cache.accounts?.find(x=>x.id===id); if(!a) return;
+  openModal(`发货设置 · ${a.alias||a.account||'账号'}`, `
+    <div class="panel-body" style="font-size:12px;color:var(--muted);background:var(--card2);border-radius:8px;padding:9px 12px;margin-bottom:12px;line-height:1.85">
+      <b style="color:var(--text)">发货方式</b>（仅发卡券·不点平台发货 / 自动点发货）现在只在<b style="color:var(--text)">商品管理</b>里按商品设置，不再有账号级/卡券级的隐藏开关，所见即所得。
+      这里只保留与该账号相关的评价与回复设置。
+    </div>
+    <div class="form-row"><label>自动评价买家</label><select id="s_rate">
+      <option value="0" ${!int(a.auto_rate)?'selected':''}>关闭</option>
+      <option value="1" ${int(a.auto_rate)?'selected':''}>开启（发货后自动好评）</option>
+    </select><div class="form-hint">订单仍待发货（未点平台发货）时不会评价，避免对未完成交易误评。</div></div>
+    <div class="grid-2">
+      <div class="form-row"><label>默认评价（文案库为空时用）</label><input id="s_rate_text" value="${esc(a.rate_content||'不错的买家')}" placeholder="不错的买家">
+        <div class="form-hint">实际评价时优先从「评价文案」库随机抽一条；<a style="color:var(--accent);cursor:pointer" onclick="closeModal();go('rateTexts')">去管理文案 ›</a></div></div>
+      <div class="form-row"><label>评价延迟（秒）</label><input id="s_rate_delay" type="number" min="0" max="86400" value="${a.rate_delay??30}"><div class="form-hint">发货后多久评价，建议 30 秒以上</div></div>
+    </div>
+    <div class="form-row"><label>好评后自动发消息</label><select id="s_thanks">
+      <option value="0" ${!int(a.thanks_enabled)?'selected':''}>关闭</option>
+      <option value="1" ${int(a.thanks_enabled)?'selected':''}>开启（发送致谢/售后说明）</option>
+    </select></div>
+    <div class="form-row"><label>致谢内容</label><textarea id="s_thanks_text" placeholder="感谢购买，有问题随时联系～">${esc(a.thanks_content||'')}</textarea></div>
+    <div class="form-row"><label>自动回复延迟（秒）</label><input id="s_reply_delay" type="number" min="0" max="3600" value="${a.reply_delay??0}"><div class="form-hint">收到消息后等几秒再回，避免秒回被识别为机器人</div></div>
+  `, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="saveBtn">保存</button>`);
+  document.getElementById('saveBtn').onclick = async()=>{
+    const body={auto_confirm:int(a.auto_confirm)!==0?1:0, only_send_card:int(a.only_send_card)||0,
+      auto_rate:parseInt(s_rate.value)||0, rate_content:s_rate_text.value.trim()||'不错的买家',
+      rate_delay:parseInt(s_rate_delay.value)||0, thanks_enabled:parseInt(s_thanks.value)||0,
+      thanks_content:s_thanks_text.value.trim(), reply_delay:parseInt(s_reply_delay.value)||0};
+    try{ await post(`/api/accounts/${id}/settings`,body); toast('已保存','ok'); closeModal(); refresh(); }
+    catch(e){ toast(e.message,'err'); }
+  };
+}
+
+// ---------- 闲鱼扫码登录 ----------
+let qrPollTimer = null;
+
+async function goLogin() {
+  if (isMobile()) closeSidebar();   // 手机上先收起抽屉，再弹窗
+  let n = 0;
+  try { n = ((await api('/api/accounts')) || []).length; } catch (e) {}
+  if (n > 0) { askAddAccount(n); return; }
+  openQrLogin();
+}
+
+// 已经有账号时，点左上角先问一句：加新号 / 退出
+function askAddAccount(n) {
+  openModal('闲鱼登录', `
+    <div style="line-height:1.8">
+      <div style="font-size:14px">当前已登录 <b>${n}</b> 个闲鱼账号。</div>
+      <div style="color:var(--muted);font-size:13px;margin-top:6px">是否添加新的账号？</div>
+    </div>`,
+    `<button class="btn" onclick="closeModal()">否，退出</button>
+     <button class="btn btn-primary" id="askAddYes">是，扫码添加</button>`);
+  document.getElementById('askAddYes').onclick = () => { closeModal(); openQrLogin(); };
+}
+
+// 顶部登录入口的状态：未登录=红色 / 有账号未在线=橙色 / 在线=绿色
+async function refreshLoginCard() {
+  const card = document.getElementById('loginCard'); if (!card) return;
+  try {
+    const [list, live] = await Promise.all([api('/api/accounts'), api('/api/live/status')]);
+    const liveMap = {}; (live || []).forEach(x => liveMap[x.id] = x);
+    const n = (list || []).length;
+    const on = (list || []).filter(a => ((liveMap[a.id] && liveMap[a.id].live_status) || a.status) === 'online').length;
+    const t = document.getElementById('loginTitle'), s = document.getElementById('loginSub');
+    if (!t || !s) return;
+    card.classList.remove('ok', 'off');
+    if (!n) {
+      t.textContent = '扫码登录闲鱼';
+      s.textContent = '未登录 · 点此扫码';
+      card.title = '点击扫码登录闲鱼';
+    } else if (on) {
+      card.classList.add('ok');
+      t.textContent = '闲鱼已登录';
+      s.textContent = `${on} 个账号在线 · 点此添加`;
+      card.title = '闲鱼已登录，点击可再添加账号';
+    } else {
+      card.classList.add('off');
+      t.textContent = '闲鱼账号未在线';
+      s.textContent = `已添加 ${n} 个 · 点此扫码`;
+      card.title = '账号未在线，点击扫码登录';
+    }
+  } catch (e) { /* 未登录/网络异常时保持默认样式 */ }
+}
+
+function openQrLogin() {
+  openModal('扫码登录闲鱼账号', `
+    <div style="text-align:center">
+      <div id="qrBox" style="width:220px;height:220px;margin:0 auto 14px;background:#fff;border-radius:10px;
+        display:flex;align-items:center;justify-content:center;overflow:hidden">
+        <div style="color:#666;font-size:13px">正在生成二维码…</div>
+      </div>
+      <div id="qrStatus" style="font-size:13px;color:var(--muted)">请稍候</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:12px;line-height:1.7">
+        打开手机闲鱼 APP → 首页左上角「扫一扫」→ 扫描上方二维码 → 在手机上点「确认登录」<br>
+        二维码 5 分钟内有效，登录成功后自动添加账号
+      </div>
+    </div>`,
+    `<button class="btn" onclick="closeQrLogin()">关闭</button>`);
+  startQrLogin();
+}
+function closeQrLogin() {
+  if (qrPollTimer) { clearInterval(qrPollTimer); qrPollTimer = null; }
+  closeModal();
+}
+async function startQrLogin() {
+  try {
+    const r = await post('/api/accounts/qr/generate', {});
+    if (!r.ok) throw new Error(r.detail || '生成失败');
+    const box = document.getElementById('qrBox');
+    if (!box) return; // 弹窗已关闭
+    box.innerHTML = `<img src="${r.image}" style="width:100%;height:100%;object-fit:contain">`;
+    document.getElementById('qrStatus').textContent = '等待扫码…';
+    let ticks = 0;
+    qrPollTimer = setInterval(async () => {
+      ticks++;
+      if (ticks > 100) { stopQrPoll('二维码已超时，请关闭后重试'); return; }
+      try {
+        const q = await post('/api/accounts/qr/query', { qr_id: r.qr_id });
+        const st = document.getElementById('qrStatus');
+        if (!st) { stopQrPoll(''); return; } // 弹窗已关闭
+        if (q.status === 'waiting') st.textContent = '等待扫码…';
+        else if (q.status === 'scanned') st.textContent = '已扫描，请在手机上确认登录';
+        else if (q.status === 'confirmed') {
+          stopQrPoll('');
+          closeModal();
+          toast('登录成功，账号已添加', 'ok');
+          refresh();
+        } else if (q.status === 'cancelled') { stopQrPoll('已取消登录'); }
+        else if (q.status === 'expired') { stopQrPoll('二维码已过期，请关闭后重试'); }
+        else if (q.status === 'error') st.textContent = '查询异常，重试中…';
+      } catch (e) { /* 轮询中忽略偶发错误 */ }
+    }, 2000);
+  } catch (e) {
+    const box = document.getElementById('qrBox');
+    if (box) box.innerHTML = `<div style="color:#c00;font-size:12px;padding:10px">${esc(e.message)}</div>`;
+  }
+}
+function stopQrPoll(msg) {
+  if (qrPollTimer) { clearInterval(qrPollTimer); qrPollTimer = null; }
+  const st = document.getElementById('qrStatus');
+  if (st && msg) { st.textContent = msg; st.style.color = 'var(--amber)'; }
+}
+
+// ---------- 设置 ----------
+async function pageSettings() {
+  const s = await api('/api/settings');
+  document.getElementById('content').innerHTML = `
+    <div class="panel"><div class="panel-head"><span>自动化开关</span><span class="sub">修改后立即生效</span></div><div class="panel-body">
+      <div class="switch-row"><div><div><b>💬 自动回复</b></div><div class="desc">收到买家消息时自动按关键词/默认回复</div></div>
+        <div class="switch ${s.auto_reply==='on'?'on':''}" id="sw_reply" onclick="toggleSwitch('sw_reply','auto_reply')"></div></div>
+      <div class="switch-row"><div><div><b>📤 自动发货</b></div><div class="desc">订单产生时自动发卡密/固定内容</div></div>
+        <div class="switch ${s.auto_delivery==='on'?'on':''}" id="sw_delivery" onclick="toggleSwitch('sw_delivery','auto_delivery')"></div></div>
+    </div></div>
+    <div class="panel"><div class="panel-head"><span>默认回复文案</span><span class="sub">关键词都没命中时发送</span></div><div class="panel-body">
+      <div class="form-row"><input id="set_default" value="${esc(s.default_reply||'')}" placeholder="您好，稍等一下哦～"></div>
+      <div class="form-row"><label>店铺名称</label><input id="set_seller" value="${esc(s.seller_name||'')}"></div>
+      <button class="btn btn-primary" onclick="saveSettings()">保存设置</button>
+    </div></div>`;
+  cache.settings = s;
+}
+async function toggleSwitch(id,key){
+  const el=document.getElementById(id); const nv=el.classList.contains('on')?'off':'on';
+  el.classList.toggle('on', nv==='on');
+  await post('/api/settings',{settings:{[key]:nv}}); toast(`${key} 已${nv==='on'?'开启':'关闭'}`,'ok');
+}
+async function saveSettings(){
+  await post('/api/settings',{settings:{default_reply:set_default.value,seller_name:set_seller.value}});
+  toast('已保存','ok');
+}
+
+// ---------- 日志 ----------
+async function pageLogs() {
+  const list = await api('/api/logs');
+  document.getElementById('content').innerHTML = `
+    <div class="toolbar"><span style="color:var(--muted);font-size:12px">共 ${list.length} 条</span><span class="spacer"></span>
+      <button class="btn" onclick="refresh()">🔄 刷新</button>
+      <button class="btn btn-danger" onclick="clearLogs()">清空日志</button></div>
+    <div class="panel"><div class="panel-body">
+      ${list.length ? list.map(l=>`<div class="log-line"><span class="t">${esc(l.created_at)}</span>
+        <span class="lv ${l.level==='warn'?'c-amber':''} tag ${l.type==='delivery'?'tag-green':l.type==='reply'?'tag-blue':l.type==='card'?'tag-purple':'tag-gray'}">${esc(l.type)}</span>
+        <span>${esc(l.message)}</span></div>`).join('') : '<div class="empty">暂无日志</div>'}
+    </div></div>`;
+}
+async function clearLogs(){ confirmDo('确定清空所有日志？',async()=>{ await del('/api/logs'); toast('已清空','ok'); refresh(); }); }
+
+// ---------- 管理员后台 ----------
+async function pageAdminOverview() {
+  const c = document.getElementById('content');
+  c.innerHTML = '<div class="empty">加载中…</div>';
+  try {
+    const d = await api('/api/admin/overview');
+    c.innerHTML = `
+      <div class="cards-grid">
+        <div class="stat-card"><div class="label">👥 注册用户</div><div class="value c-accent">${d.total_users}</div><div class="sub">启用 ${d.active_users}</div></div>
+        <div class="stat-card"><div class="label">📦 全站订单</div><div class="value c-green">${d.total_orders}</div><div class="sub">所有用户</div></div>
+        <div class="stat-card"><div class="label">💰 全站营收</div><div class="value c-green">${money(d.total_revenue)}</div><div class="sub">已发货</div></div>
+        <div class="stat-card"><div class="label">🏷️ 全站商品</div><div class="value c-amber">${d.total_products}</div><div class="sub">种</div></div>
+        <div class="stat-card"><div class="label">🎫 全站卡密</div><div class="value c-purple">${d.total_cards}</div><div class="sub">张</div></div>
+        <div class="stat-card"><div class="label">🐟 闲鱼账号</div><div class="value c-accent">${d.total_accounts}</div><div class="sub">个</div></div>
+      </div>
+      <div class="panel"><div class="panel-head"><span>🌐 全站最近动态</span><span class="sub">所有用户</span></div><div class="panel-body" style="padding:6px 18px">
+        ${d.recent_logs && d.recent_logs.length ? d.recent_logs.map(l=>`<div class="log-line">
+          <span class="t">${esc(l.created_at)}</span>
+          <span class="tag tag-gray">${esc(l.type)}</span>
+          <span>${esc(l.message)}</span></div>`).join('') : '<div class="empty">暂无动态</div>'}
+      </div></div>`;
+  } catch(e) { c.innerHTML = `<div class="empty" style="color:var(--red)">${esc(e.message)}</div>`; }
+}
+
+async function pageAdminUsers() {
+  const c = document.getElementById('content');
+  c.innerHTML = '<div class="empty">加载中…</div>';
+  try {
+    const list = await api('/api/auth/users');
+    cache.adminUsers = list;
+    c.innerHTML = `
+      <div class="toolbar"><span style="color:var(--muted);font-size:12px">共 ${list.length} 个用户 · 可设管理员/启停/删除</span>
+        <span class="spacer"></span><button class="btn" onclick="refresh()">🔄 刷新</button></div>
+      <div class="panel"><div class="panel-body" style="padding:0">
+        ${list.length ? `<table><thead><tr><th>ID</th><th>用户名</th><th>角色</th><th>状态</th><th>订单</th><th>营收</th><th>商品</th><th>卡密</th><th>账号</th><th>注册时间</th><th>操作</th></tr></thead><tbody>
+        ${list.map(u=>`<tr>
+          <td>${u.id}</td>
+          <td><b>${esc(u.username)}</b>${u.id===22?' <span class="tag tag-blue">首管</span>':''}</td>
+          <td>${u.is_admin?'<span class="tag tag-amber">★管理员</span>':'<span class="tag tag-gray">普通用户</span>'}</td>
+          <td>${u.enabled===0?'<span class="tag tag-red">已禁用</span>':'<span class="tag tag-green">启用</span>'}</td>
+          <td>${u.orders}</td><td>${money(u.revenue)}</td><td>${u.products}</td><td>${u.cards}</td><td>${u.accounts}</td>
+          <td style="font-size:11px;color:var(--muted)">${esc(u.created_at||'')}</td>
+          <td style="white-space:nowrap">
+            <button class="btn btn-sm" onclick="adminToggleAdmin(${u.id},${u.is_admin?0:1})">${u.is_admin?'取消管理':'设为管理'}</button>
+            <button class="btn btn-sm" onclick="adminToggleEnabled(${u.id},${u.enabled===0?1:0})">${u.enabled===0?'启用':'禁用'}</button>
+            <button class="btn btn-sm btn-danger" onclick="adminDelUser(${u.id},'${esc(u.username)}')">删除</button>
+          </td>
+        </tr>`).join('')}</tbody></table>` : '<div class="empty">暂无用户</div>'}
+      </div></div>`;
+  } catch(e) { c.innerHTML = `<div class="empty" style="color:var(--red)">${esc(e.message)}</div>`; }
+}
+async function adminToggleAdmin(id, val) {
+  try { await api('/api/admin/users/'+id, { method:'PUT', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ is_admin: !!val }) }); toast('已更新角色','ok'); refresh(); }
+  catch(e){ toast(e.message,'err'); }
+}
+async function adminToggleEnabled(id, val) {
+  try { await api('/api/admin/users/'+id, { method:'PUT', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ enabled: !!val }) }); toast('已更新状态','ok'); refresh(); }
+  catch(e){ toast(e.message,'err'); }
+}
+async function adminDelUser(id, name) {
+  confirmDo(`确定删除用户 [${name}] 及其所有数据？此操作不可恢复。`, async()=>{
+    try { await del('/api/admin/users/'+id); toast('已删除','ok'); refresh(); }
+    catch(e){ toast(e.message,'err'); }
+  });
+}
+
+// ---------- 启动 ----------
+function tick(){ document.getElementById('clock').textContent = new Date().toLocaleString('zh-CN'); }
+setInterval(tick, 1000); tick();
+async function checkHealth(){
+  try{ await api('/api/settings'); const d=document.getElementById('statusDot');
+    d.className='status-dot on'; document.getElementById('statusText').textContent='服务运行中'; }
+  catch(e){ const d=document.getElementById('statusDot'); d.className='status-dot off';
+    document.getElementById('statusText').textContent='服务未连接'; }
+}
+// 由 index.html 的认证页在登录成功后调用 showApp() 触发渲染
+window.__bootApp = function(){ bootView(); checkHealth(); refreshMsgBadge(); refreshLoginCard();
+  clearInterval(window.__badgeTimer); window.__badgeTimer = setInterval(refreshMsgBadge, 15000);
+  clearInterval(window.__loginTimer); window.__loginTimer = setInterval(refreshLoginCard, 30000); };
+
+// 侧边栏「消息会话」未读角标
+async function refreshMsgBadge(){
+  try{
+    const ss = await api('/api/chat/sessions');
+    const n = ss.reduce((a,x)=>a+(x.unread||0),0);
+    const el = document.getElementById('msgBadge'); if(!el) return;
+    el.style.display = n ? 'inline-block' : 'none';
+    el.textContent = n>99 ? '99+' : n;
+    document.title = n ? `(${n}) 闲鱼自动发货` : '闲鱼自动发货';
+  }catch(e){}
+}
+
+</script>
+</body>
+</html>

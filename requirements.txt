@@ -1,0 +1,6 @@
+fastapi>=0.100
+uvicorn>=0.23
+pydantic>=2.0
+requests>=2.28
+# 可选：多店铺分布式锁，未安装时自动降级为本地线程锁
+redis>=4.5
